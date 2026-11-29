@@ -287,15 +287,25 @@ class AdminPortal {
       row.setAttribute('data-id', opt.id);
       row.innerHTML = `
         <span class="w-6 text-center font-mono text-xs text-slate-400 font-bold">${idx + 1}</span>
-        <input type="color" value="${opt.color || '#622599'}" class="opt-color-input w-8 h-8 rounded-lg cursor-pointer border border-slate-300">
-        <input type="text" value="${this.escape(opt.label)}" placeholder="Nombre de la opción / candidatura" class="opt-label-input flex-1 text-xs font-bold px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
-        <input type="text" value="${this.escape(opt.description || '')}" placeholder="Explicación adicional (opcional)" class="opt-desc-input hidden sm:block flex-1 text-xs px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
+        <input type="color" value="${opt.color || '#622599'}" onchange="adminApp.autoSaveOptions()" class="opt-color-input w-8 h-8 rounded-lg cursor-pointer border border-slate-300">
+        <input type="text" value="${this.escape(opt.label)}" placeholder="Nombre de la opción / candidatura" onchange="adminApp.autoSaveOptions()" class="opt-label-input flex-1 text-xs font-bold px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
+        <input type="text" value="${this.escape(opt.description || '')}" placeholder="Explicación adicional (opcional)" onchange="adminApp.autoSaveOptions()" class="opt-desc-input hidden sm:block flex-1 text-xs px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
         <button type="button" onclick="adminApp.deleteOption('${opt.id}')" title="Eliminar opción" class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg">
           <i data-lucide="trash" class="w-4 h-4"></i>
         </button>
       `;
       container.appendChild(row);
     });
+  }
+
+  autoSaveOptions() {
+    if (!this.activePoll) return;
+    this.syncOptionsFromDOM();
+    const idx = this.polls.findIndex(p => p.id === this.activePoll.id);
+    if (idx !== -1) this.polls[idx] = this.activePoll;
+    Storage.savePolls(this.polls);
+    this.syncAllToBackend();
+    this.broadcastToPeers({ type: 'POLL_UPDATED', poll: this.activePoll });
   }
 
   addOptionRow() {
@@ -311,12 +321,14 @@ class AdminPortal {
     };
     this.activePoll.options.push(newOpt);
     this.renderOptionsEditor();
+    this.autoSaveOptions();
     if (window.lucide) lucide.createIcons();
   }
 
   syncOptionsFromDOM() {
     if (!this.activePoll) return;
     const rows = document.querySelectorAll('#optionsEditorList .option-item-row');
+    if (rows.length === 0) return;
     const updated = [];
     rows.forEach(r => {
       const id = r.getAttribute('data-id');
@@ -341,6 +353,7 @@ class AdminPortal {
     }
     this.activePoll.options = this.activePoll.options.filter(o => o.id !== id);
     this.renderOptionsEditor();
+    this.autoSaveOptions();
     if (window.lucide) lucide.createIcons();
   }
 
@@ -359,6 +372,11 @@ class AdminPortal {
     this.activePoll.rules.visibility = document.getElementById('paramVisibility').value;
     this.activePoll.rules.quorumPercent = parseInt(document.getElementById('paramQuorum').value, 10) || 0;
     this.activePoll.rules.majorityRequired = document.getElementById('paramMajority').value;
+
+    const idx = this.polls.findIndex(p => p.id === this.activePoll.id);
+    if (idx !== -1) {
+      this.polls[idx] = this.activePoll;
+    }
 
     Storage.savePolls(this.polls);
     this.syncAllToBackend();
@@ -707,9 +725,9 @@ class AdminPortal {
       `;
       grid.appendChild(card);
 
-      setTimeout(() => {
-        const qrBox = document.getElementById(cardQrId);
-        if (qrBox && window.QRCode) {
+      const qrBox = document.getElementById(cardQrId);
+      if (qrBox && window.QRCode) {
+        try {
           qrBox.innerHTML = '';
           new QRCode(qrBox, {
             text: voteLink,
@@ -719,8 +737,10 @@ class AdminPortal {
             colorLight: '#ffffff',
             correctLevel: QRCode.CorrectLevel.M
           });
+        } catch (err) {
+          console.error('QR render error:', err);
         }
-      }, 40);
+      }
     });
 
     if (window.lucide) lucide.createIcons();
@@ -738,21 +758,27 @@ class AdminPortal {
 
     const voterLink = this.buildVoterLink(token);
 
-    new QRCode(qrBox, {
-      text: voterLink,
-      width: 180,
-      height: 180,
-      colorDark: '#4a1575',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
-    });
-
     document.getElementById('btnCopyTokenDirectLink').onclick = () => {
       this.copy(voterLink, 'Enlace directo de voto copiado al portapapeles');
     };
 
     modal.classList.remove('hidden');
     if (window.lucide) lucide.createIcons();
+
+    if (window.QRCode) {
+      try {
+        new QRCode(qrBox, {
+          text: voterLink,
+          width: 180,
+          height: 180,
+          colorDark: '#4a1575',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (err) {
+        console.error('QR render error:', err);
+      }
+    }
   }
 
   openImportCensusModal() {
@@ -928,18 +954,24 @@ class AdminPortal {
     qrBox.innerHTML = '';
     const roomUrl = this.buildVoterLink();
 
-    new QRCode(qrBox, {
-      text: roomUrl,
-      width: 280,
-      height: 280,
-      colorDark: '#26083e',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
-    });
-
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     if (window.lucide) lucide.createIcons();
+
+    if (window.QRCode) {
+      try {
+        new QRCode(qrBox, {
+          text: roomUrl,
+          width: 280,
+          height: 280,
+          colorDark: '#26083e',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (err) {
+        console.error('QR render error:', err);
+      }
+    }
   }
 
   closeProjectorFullscreen() {

@@ -88,7 +88,7 @@ while ($listener.IsListening) {
             $store = Get-Store
             if ($action -eq "get_polls") {
                 $out = @{ success = $true; polls = $store.polls }
-                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 5))
+                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 10))
                 $response.OutputStream.Write($buffer, 0, $buffer.Length)
             }
             elseif ($action -eq "get_poll_data") {
@@ -101,7 +101,7 @@ while ($listener.IsListening) {
                 $toks = $store.tokens.$pid
                 $blts = $store.ballots.$pid
                 $out = @{ success = $true; poll = $poll; tokens = $toks; ballots = $blts }
-                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 5))
+                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 10))
                 $response.OutputStream.Write($buffer, 0, $buffer.Length)
             }
             elseif ($action -eq "verify_token") {
@@ -133,7 +133,7 @@ while ($listener.IsListening) {
                 } else {
                     $out = @{ success = $true; valid = $true; poll = $matchingPoll; token = $foundToken.token }
                 }
-                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 5))
+                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 10))
                 $response.OutputStream.Write($buffer, 0, $buffer.Length)
             }
             else {

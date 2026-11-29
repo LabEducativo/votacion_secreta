@@ -44,6 +44,23 @@ class VoterPortal {
       }
     }
 
+    // Listen for changes from Admin tab in the same browser
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'vs_polls') {
+        const polls = Storage.getPolls();
+        const updated = this.pollId
+          ? polls.find(p => p.id === this.pollId)
+          : (this.poll ? polls.find(p => p.id === this.poll.id) : polls[0]);
+        if (updated) {
+          this.poll = updated;
+          const ballotBox = document.getElementById('step-ballot');
+          if (ballotBox && !ballotBox.classList.contains('hidden')) {
+            this.renderBallot();
+          }
+        }
+      }
+    });
+
     if (tokenParam) {
       const input = document.getElementById('voterTokenInput');
       if (input) input.value = tokenParam.trim().toUpperCase();
