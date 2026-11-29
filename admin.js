@@ -13,12 +13,16 @@ class AdminPortal {
     this.tokenFilter = 'all';
     this.chartInstance = null;
     this.peer = null;
+    this.peerId = null;
     this.peerConnections = [];
 
     this.init();
   }
 
-  init() {
+  async init() {
+    // Try syncing from local backend API first (if server is running)
+    await this.trySyncFromBackend();
+
     this.polls = Storage.getPolls();
     if (this.polls.length > 0) {
       this.activePoll = this.polls[0];
@@ -32,6 +36,52 @@ class AdminPortal {
     }
 
     if (window.lucide) lucide.createIcons();
+  }
+
+  async trySyncFromBackend() {
+    try {
+      const endpoints = ['api.php?action=get_polls', '/api/?action=get_polls'];
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep, { cache: 'no-cache' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.success && Array.isArray(data.polls) && data.polls.length > 0) {
+              Storage.savePolls(data.polls);
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  async syncAllToBackend() {
+    try {
+      const allTokens = {};
+      const allBallots = {};
+      this.polls.forEach(p => {
+        allTokens[p.id] = Storage.getTokens(p.id);
+        allBallots[p.id] = Storage.getBallots(p.id);
+      });
+
+      const payload = {
+        polls: this.polls,
+        tokens: allTokens,
+        ballots: allBallots
+      };
+
+      const endpoints = ['api.php?action=sync_all', '/api/?action=sync_all'];
+      for (const ep of endpoints) {
+        try {
+          await fetch(ep, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {}
+      }
+    } catch (e) {}
   }
 
   // ===========================================================================
@@ -53,8 +103,7 @@ class AdminPortal {
     document.getElementById('adminLockScreen').classList.add('hidden');
     document.getElementById('adminAppScreen').classList.remove('hidden');
 
-    this.populatePollSelector();
-    this.renderActivePoll();
+    this.refreshPollsState();
     this.initPeerRealtime();
   }
 
@@ -67,7 +116,7 @@ class AdminPortal {
       this.unlockPortal();
     } else {
       const err = document.getElementById('adminPinError');
-      err.textContent = '❌ Contraseña o PIN incorrecto. (Por defecto: scouts2026)';
+      err.textContent = '❌ Contraseña incorrecta.';
     }
   }
 
@@ -95,6 +144,36 @@ class AdminPortal {
   // POLL MANAGEMENT & PARAMS
   // ===========================================================================
 
+  refreshPollsState() {
+    this.polls = Storage.getPolls();
+    const emptyState = document.getElementById('adminEmptyState');
+    const workspace = document.getElementById('adminPollWorkspace');
+    const sel = document.getElementById('pollSelectDropdown');
+
+    if (this.polls.length === 0) {
+      this.activePoll = null;
+      if (emptyState) emptyState.classList.remove('hidden');
+      if (workspace) workspace.classList.add('hidden');
+      if (sel) {
+        sel.innerHTML = '<option value="">(Sin votaciones)</option>';
+        sel.disabled = true;
+      }
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    if (emptyState) emptyState.classList.add('hidden');
+    if (workspace) workspace.classList.remove('hidden');
+    if (sel) sel.disabled = false;
+
+    if (!this.activePoll || !this.polls.some(p => p.id === this.activePoll.id)) {
+      this.activePoll = this.polls[0];
+    }
+
+    this.populatePollSelector();
+    this.renderActivePoll();
+  }
+
   populatePollSelector() {
     const sel = document.getElementById('pollSelectDropdown');
     if (!sel) return;
@@ -120,7 +199,11 @@ class AdminPortal {
   }
 
   renderActivePoll() {
-    if (!this.activePoll) return;
+    if (!this.activePoll) {
+      this.refreshPollsState();
+      return;
+    }
+
     const p = this.activePoll;
     const tokens = Storage.getTokens(p.id);
     const ballots = Storage.getBallots(p.id);
@@ -141,11 +224,11 @@ class AdminPortal {
 
     if (p.status === 'active') {
       statusBadge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="text-emerald-700 font-bold">Urna Abierta</span>`;
-      btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 shadow-sm flex items-center space-x-1.5 transition';
+      btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 shadow-sm flex items-center space-x-1.5 transition cursor-pointer';
       btnToggleText.textContent = 'Cerrar Urna';
     } else {
       statusBadge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span class="text-slate-600 font-bold">Urna Cerrada</span>`;
-      btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-[#622599] text-white hover:bg-[#4a1575] shadow-sm flex items-center space-x-1.5 transition';
+      btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-[#622599] text-white hover:bg-[#4a1575] shadow-sm flex items-center space-x-1.5 transition cursor-pointer';
       btnToggleText.textContent = 'Abrir Urna';
     }
 
@@ -178,8 +261,10 @@ class AdminPortal {
     this.activePoll.closedAt = isCurrentlyActive ? new Date().toISOString() : null;
 
     Storage.savePolls(this.polls);
+    this.syncAllToBackend();
     this.populatePollSelector();
     this.renderActivePoll();
+    this.broadcastToPeers({ type: 'POLL_STATUS_CHANGED', status: this.activePoll.status });
     this.showToast(isCurrentlyActive ? 'Urna cerrada por la mesa electoral.' : 'Urna abierta para recibir votos.', isCurrentlyActive ? 'warning' : 'success');
   }
 
@@ -267,8 +352,10 @@ class AdminPortal {
     this.activePoll.rules.majorityRequired = document.getElementById('paramMajority').value;
 
     Storage.savePolls(this.polls);
+    this.syncAllToBackend();
     this.populatePollSelector();
     this.renderActivePoll();
+    this.broadcastToPeers({ type: 'POLL_UPDATED', poll: this.activePoll });
     this.showToast('Parámetros actualizados correctamente', 'success');
   }
 
@@ -344,9 +431,10 @@ class AdminPortal {
     Storage.saveTokens(newPoll.id, tokens);
     Storage.saveBallots(newPoll.id, []);
 
+    this.syncAllToBackend();
+
     document.getElementById('modalCreatePoll').classList.add('hidden');
-    this.populatePollSelector();
-    this.renderActivePoll();
+    this.refreshPollsState();
     this.showToast(`Votación "${newPoll.title}" creada con ${tokenCount} tokens`, 'success');
   }
 
@@ -360,9 +448,10 @@ class AdminPortal {
     localStorage.removeItem(`vs_ballots_${id}`);
     Storage.savePolls(this.polls);
 
+    this.syncAllToBackend();
+
     this.activePoll = this.polls[0] || null;
-    this.populatePollSelector();
-    if (this.activePoll) this.renderActivePoll();
+    this.refreshPollsState();
     this.showToast('Votación eliminada.', 'info');
   }
 
@@ -412,6 +501,7 @@ class AdminPortal {
     }
 
     Storage.saveTokens(this.activePoll.id, tokens);
+    this.syncAllToBackend();
     this.renderTokensTable();
     this.renderActivePoll();
     this.showToast(`Se han emitido ${count} nuevos tokens únicos`, 'success');
@@ -450,8 +540,7 @@ class AdminPortal {
       return;
     }
 
-    // Direct link points to VOTER portal (index.html)
-    const voterBaseUrl = window.location.origin + window.location.pathname.replace('admin.html', 'index.html');
+    const voterBaseUrl = this.getVoterBaseUrl();
 
     filtered.forEach((tok, i) => {
       const row = document.createElement('tr');
@@ -463,7 +552,7 @@ class AdminPortal {
         : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200">DISPONIBLE</span>`;
 
       const usedTime = isUsed && tok.usedAt ? new Date(tok.usedAt).toLocaleTimeString() : '--';
-      const voterLink = `${voterBaseUrl}?poll=${this.activePoll.id}&token=${tok.token}`;
+      const voterLink = this.buildVoterLink(tok.token);
 
       row.innerHTML = `
         <td class="py-2.5 px-4 text-slate-400 font-mono">${i + 1}</td>
@@ -513,6 +602,7 @@ class AdminPortal {
     });
 
     Storage.saveTokens(this.activePoll.id, tokens);
+    this.syncAllToBackend();
     document.getElementById('modalImportCensus').classList.add('hidden');
     this.renderTokensTable();
     this.renderActivePoll();
@@ -522,11 +612,10 @@ class AdminPortal {
   exportCSV() {
     if (!this.activePoll) return;
     const tokens = Storage.getTokens(this.activePoll.id);
-    const voterBaseUrl = window.location.origin + window.location.pathname.replace('admin.html', 'index.html');
 
     let csv = 'Numero,Token,Votante,Estado,Fecha_Uso,Enlace_Votacion\n';
     tokens.forEach((t, i) => {
-      const link = `${voterBaseUrl}?poll=${this.activePoll.id}&token=${t.token}`;
+      const link = this.buildVoterLink(t.token);
       csv += `${i + 1},"${t.token}","${t.label || ''}","${t.status}","${t.usedAt || ''}","${link}"\n`;
     });
 
@@ -552,13 +641,11 @@ class AdminPortal {
       return;
     }
 
-    const voterBaseUrl = window.location.origin + window.location.pathname.replace('admin.html', 'index.html');
-
     tokens.forEach((tok, i) => {
       const card = document.createElement('div');
       card.className = 'print-card-item bg-white p-4 rounded-2xl border-2 border-slate-300 flex items-center justify-between space-x-4 shadow-sm';
       const qrId = `card-qr-${i}`;
-      const voteLink = `${voterBaseUrl}?poll=${this.activePoll.id}&token=${tok.token}`;
+      const voteLink = this.buildVoterLink(tok.token);
 
       card.innerHTML = `
         <div class="space-y-1.5 flex-1">
@@ -597,8 +684,33 @@ class AdminPortal {
   }
 
   // ===========================================================================
-  // LIVE QR & ROOM PROJECTOR
+  // LIVE QR & ROOM PROJECTOR (CROSS-BROWSER P2P HUB)
   // ===========================================================================
+
+  getVoterBaseUrl() {
+    let loc = window.location.href;
+    loc = loc.split('?')[0].split('#')[0];
+    if (loc.endsWith('admin.html')) {
+      return loc.replace('admin.html', 'index.html');
+    }
+    if (loc.endsWith('/')) {
+      return loc + 'index.html';
+    }
+    return loc.substring(0, loc.lastIndexOf('/') + 1) + 'index.html';
+  }
+
+  buildVoterLink(token = null) {
+    if (!this.activePoll) return '';
+    const base = this.getVoterBaseUrl();
+    let url = `${base}?poll=${this.activePoll.id}`;
+    if (this.peerId) {
+      url += `&hub=${this.peerId}`;
+    }
+    if (token) {
+      url += `&token=${token}`;
+    }
+    return url;
+  }
 
   renderQRCodeProjector() {
     if (!this.activePoll) return;
@@ -606,9 +718,7 @@ class AdminPortal {
     if (!container || !window.QRCode) return;
     container.innerHTML = '';
 
-    const voterBaseUrl = window.location.origin + window.location.pathname.replace('admin.html', 'index.html');
-    const roomUrl = `${voterBaseUrl}?poll=${this.activePoll.id}`;
-
+    const roomUrl = this.buildVoterLink();
     document.getElementById('shareVoterUrlInput').value = roomUrl;
 
     new QRCode(container, {
@@ -626,13 +736,19 @@ class AdminPortal {
     try {
       this.peer = new Peer({ debug: 1 });
       this.peer.on('open', id => {
+        this.peerId = id;
         const codeEl = document.getElementById('peerRoomId');
         if (codeEl) codeEl.textContent = id;
+        // Re-render QR with hub peer id
+        if (this.currentTab === 'live') this.renderQRCodeProjector();
       });
+
       this.peer.on('connection', conn => {
         this.peerConnections.push(conn);
         this.updatePeersCount();
+
         conn.on('data', data => this.handlePeerMessage(conn, data));
+
         conn.on('close', () => {
           this.peerConnections = this.peerConnections.filter(c => c !== conn);
           this.updatePeersCount();
@@ -648,42 +764,117 @@ class AdminPortal {
     if (el) el.textContent = this.peerConnections.length;
   }
 
-  handlePeerMessage(conn, data) {
-    if (!data || data.type !== 'PEER_CAST_VOTE') return;
-    const { pollId, token, selections } = data;
-    const poll = this.polls.find(p => p.id === pollId);
-    if (!poll || poll.status !== 'active') {
-      conn.send({ type: 'VOTE_ERROR', error: 'Votación no activa' });
-      return;
-    }
-
-    const tokens = Storage.getTokens(pollId);
-    const rec = tokens.find(t => t.token === token);
-    if (!rec || rec.status === 'used') {
-      conn.send({ type: 'VOTE_ERROR', error: 'Token inválido o ya consumido' });
-      return;
-    }
-
-    rec.status = 'used';
-    rec.usedAt = new Date().toISOString();
-    Storage.saveTokens(pollId, tokens);
-
-    const timestamp = new Date().toISOString();
-    CryptoUtils.sha256(`${pollId}:${token}:${timestamp}:${Math.random()}`).then(hash => {
-      const ballots = Storage.getBallots(pollId);
-      ballots.push({
-        id: CryptoUtils.uuid(),
-        pollId,
-        selections,
-        castAt: timestamp,
-        receiptHash: hash
-      });
-      Storage.saveBallots(pollId, ballots);
-
-      conn.send({ type: 'VOTE_SUCCESS', receiptHash: hash, timestamp });
-      this.renderActivePoll();
-      this.showToast('¡Voto secreto recibido desde móvil!', 'success');
+  broadcastToPeers(payload) {
+    this.peerConnections.forEach(c => {
+      if (c.open) c.send(payload);
     });
+  }
+
+  handlePeerMessage(conn, data) {
+    if (!data || !data.type) return;
+
+    // 1. Voter requests poll definition
+    if (data.type === 'GET_POLL') {
+      const poll = this.polls.find(p => p.id === data.pollId) || this.activePoll;
+      conn.send({
+        type: 'POLL_DATA',
+        poll: poll ? {
+          id: poll.id,
+          title: poll.title,
+          description: poll.description,
+          category: poll.category,
+          status: poll.status,
+          rules: poll.rules,
+          options: poll.options
+        } : null
+      });
+      return;
+    }
+
+    // 2. Voter validates token from another device
+    if (data.type === 'VERIFY_TOKEN') {
+      const token = (data.token + '').trim().toUpperCase();
+      let matchingPoll = null;
+      let foundToken = null;
+
+      for (const p of this.polls) {
+        const toks = Storage.getTokens(p.id);
+        const match = toks.find(t => t.token === token);
+        if (match) {
+          matchingPoll = p;
+          foundToken = match;
+          break;
+        }
+      }
+
+      if (!foundToken) {
+        conn.send({ type: 'VERIFY_RESULT', success: false, error: 'Código no encontrado en el padrón.' });
+        return;
+      }
+      if (foundToken.status === 'used') {
+        conn.send({ type: 'VERIFY_RESULT', success: false, error: 'Este código ya ha sido consumido.' });
+        return;
+      }
+      if (matchingPoll.status !== 'active') {
+        conn.send({ type: 'VERIFY_RESULT', success: false, error: 'La votación se encuentra cerrada.' });
+        return;
+      }
+
+      conn.send({
+        type: 'VERIFY_RESULT',
+        success: true,
+        token: foundToken.token,
+        poll: {
+          id: matchingPoll.id,
+          title: matchingPoll.title,
+          description: matchingPoll.description,
+          category: matchingPoll.category,
+          status: matchingPoll.status,
+          rules: matchingPoll.rules,
+          options: matchingPoll.options
+        }
+      });
+      return;
+    }
+
+    // 3. Voter deposits ballot from mobile
+    if (data.type === 'PEER_CAST_VOTE') {
+      const { pollId, token, selections } = data;
+      const poll = this.polls.find(p => p.id === pollId);
+      if (!poll || poll.status !== 'active') {
+        conn.send({ type: 'VOTE_ERROR', error: 'Votación no activa' });
+        return;
+      }
+
+      const tokens = Storage.getTokens(pollId);
+      const rec = tokens.find(t => t.token === token);
+      if (!rec || rec.status === 'used') {
+        conn.send({ type: 'VOTE_ERROR', error: 'Token inválido o ya consumido' });
+        return;
+      }
+
+      rec.status = 'used';
+      rec.usedAt = new Date().toISOString();
+      Storage.saveTokens(pollId, tokens);
+
+      const timestamp = new Date().toISOString();
+      CryptoUtils.sha256(`${pollId}:${token}:${timestamp}:${Math.random()}`).then(hash => {
+        const ballots = Storage.getBallots(pollId);
+        ballots.push({
+          id: CryptoUtils.uuid(),
+          pollId,
+          selections,
+          castAt: timestamp,
+          receiptHash: hash
+        });
+        Storage.saveBallots(pollId, ballots);
+        this.syncAllToBackend();
+
+        conn.send({ type: 'VOTE_SUCCESS', receiptHash: hash, timestamp });
+        this.renderActivePoll();
+        this.showToast('¡Voto secreto recibido desde teléfono móvil!', 'success');
+      });
+    }
   }
 
   // ===========================================================================

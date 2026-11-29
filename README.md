@@ -7,48 +7,38 @@ Aplicación web diseñada con la identidad visual oficial de **Scouts de Aragón
 
 ## 🚀 Separación Estricta de Rutas (Votantes vs Mesa Electoral)
 
-Para garantizar la total confidencialidad e impedir que los votantes accedan a la administración o manipulen la votación, las rutas están **completamente separadas**:
-
 | Portal | Archivo / URL | Descripción y Permisos |
 |---|---|---|
-| **🗳️ Portal de Votante** | [index.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/index.html)<br>`http://localhost/Taller%20vibecoding/votaciones/` | **Público y Exclusivo para Votantes**. Interfaz limpia y móvil: solo permite introducir el token personal o votar directamente vía QR / enlace directo. **No contiene menús, ni configuración, ni escrutinio, ni botones de administración.** |
-| **🔐 Mesa Electoral (Admin)** | [admin.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/admin.html)<br>`http://localhost/Taller%20vibecoding/votaciones/admin.html` | **Privado y Protegido con PIN/Contraseña**. Control total para la Mesa Electoral: configuración de parámetros, gestión del censo y tokens, proyector de sala con QR gigante, escrutinio interactivo y descarga de Acta Oficial en PDF. |
-
-* **PIN por defecto de la Mesa Electoral:** `scouts2026` *(configurable desde el propio panel)*.
+| **🗳️ Portal de Votación (Votantes)** | [index.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/index.html)<br>`http://localhost:3000/` o `http://192.168.1.X:3000/` | **Público y exclusivo para electores.** Interfaz limpia y móvil: solo permite introducir el código de votación personal o acceder mediante enlace/código QR. No contiene menús, ni configuración, ni escrutinio. |
+| **🔐 Mesa Electoral (Admin)** | [admin.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/admin.html)<br>`http://localhost:3000/admin.html` | **Privado y protegido por contraseña/PIN.** Control total para la Mesa Electoral: configuración de parámetros, gestión del censo y tokens, proyector de sala con QR gigante, escrutinio interactivo y descarga de Acta Oficial en PDF. |
 
 ---
 
-## 🎨 Identidad Visual y Colores de Scouts de Aragón
+## 🌐 Cómo Votar desde Otros Navegadores y Teléfonos Móviles
 
-* **Color Primario Institucional:** Púrpura Scout ASDE (`#622599` / Pantone 527 C).
-* **Color de Acento:** Oro / Amarillo Scout (`#f59e0b`).
-* **Logotipo Oficial:** Integrado localmente (`logo-scouts-aragon.jpg`) con la Flor de Lis Scout y simbología oficial.
+La aplicación cuenta con **dos mecanismos automáticos** para que cualquier delegado pueda votar desde su propio dispositivo (iPhone, Android, ordenador diferente o ventana de incógnito):
+
+### Opción 1: Servidor Local Wi-Fi (Recomendado para Asambleas Presenciales)
+1. Haz doble clic en el archivo **`iniciar_servidor.bat`** (en la carpeta `votaciones`).
+2. Se abrirá una ventana de consola mostrando la dirección IP de tu red local, por ejemplo:
+   ```text
+   💻 Panel de Mesa Electoral: http://localhost:3000/admin.html
+   📱 Acceso para Votantes:   http://192.168.1.45:3000/
+   ```
+3. Cualquier persona conectada a la misma red Wi-Fi puede abrir esa dirección en su móvil o escanear el código QR para votar. Todos los votos y tokens se sincronizan en tiempo real.
+
+### Opción 2: Conexión P2P en Vivo (WebRTC)
+Si no inicias el servidor local, el proyector de sala y los enlaces generados en el panel de administración incluyen un identificador de sala WebRTC (`?hub=...`). Cuando el votante escanea el QR o abre el enlace en su móvil, su navegador se conecta directamente al panel del administrador para validar el token y depositar el voto sin necesidad de servidores.
 
 ---
 
 ## 🛡️ Mecanismo de Voto Secreto y "Un Solo Voto"
 
 1. **Tokens Criptográficos Únicos (`SA-XXXX-YYYY`)**:
-   - Cada delegado o votante recibe un token personal (o código QR directo).
-   - Al depositar el voto en la urna, el token se marca como **CONSUMIDO** en el padrón electoral de forma atómica e irreversible. Nadie puede votar dos veces.
+   - Cada delegado recibe un token personal (o código QR directo).
+   - Al depositar el voto en la urna, el token pasa a estado **CONSUMIDO** en el padrón electoral de forma irreversible. Nadie puede votar dos veces.
 2. **Urna Ciega Desvinculada (Blind Ballot Box)**:
-   - La papeleta se deposita en un almacén independiente donde **NO se almacena ningún token, IP, nombre ni identificador de dispositivo**.
-   - Es imposible vincular quién votó qué.
+   - La papeleta se deposita en una urna anónima donde **no se guarda ningún token, IP, nombre ni identificador de dispositivo**.
+   - Es matemáticamente imposible vincular quién votó qué.
 3. **Recibo Criptográfico SHA-256**:
-   - El votante recibe un hash de comprobación para contrastar con el libro mayor público de la urna.
-
----
-
-## ⚙️ Parámetros Configurables por Consulta
-
-1. **Título, Exposición de Motivos y Ámbito** (Grupo Scout, Rama, Asamblea General).
-2. **Opciones y Candidaturas Dinámicas** (con colores personalizados y descripciones).
-3. **Modalidad de Elección**:
-   - Opción única (1 voto).
-   - Selección múltiple (con límite máximo de $N$ candidatos).
-4. **Voto en Blanco**: Opción de abstención/blanco permitida o deshabilitada.
-5. **Visibilidad del Escrutinio**: Urna Ciega (oculto hasta finalizar) o En Vivo.
-6. **Reglas de Mayoría**: Mayoría Simple, Absoluta (>50%) o Cualificada (2/3).
-7. **Quórum Mínimo**: Porcentaje de participación requerido para dar validez al resultado.
-8. **Generación e Importación de Censo**: Exportación a CSV e **impresión de tarjetas físicas recortables con QR individual**.
-9. **Acta Oficial de Escrutinio**: Documento formal imprimible con certificación de resultados y firmas de la mesa electoral.
+   - El votante recibe un hash de comprobación para contrastar en el libro mayor público de la urna.

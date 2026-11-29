@@ -1,30 +1,161 @@
 /**
  * VotoSecreto - Scouts de Aragón
  * Logic for Voter Portal (index.html)
- * Strictly client-side voter interface with zero administrative capabilities
+ * Multi-device Cross-Browser Voting Engine (P2P WebRTC + Central API + LocalStorage)
  */
 
 class VoterPortal {
   constructor() {
     this.poll = null;
     this.activeToken = null;
+    this.hubId = null;
+    this.pollId = null;
+    this.peer = null;
+    this.hubConn = null;
+    this.isHubConnected = false;
+    this.backendApi = null; // 'api.php' or '/api/' if available
+
     this.init();
   }
 
-  init() {
+  async init() {
     if (window.lucide) lucide.createIcons();
 
-    // Check if URL has pre-filled poll and token
     const urlParams = new URLSearchParams(window.location.search);
+    this.hubId = urlParams.get('hub');
+    this.pollId = urlParams.get('poll');
     const tokenParam = urlParams.get('token');
-    const pollParam = urlParams.get('poll');
+
+    // Detect if a local backend API is running (PHP or PowerShell server)
+    await this.detectBackendApi();
+
+    // If hubId is present (scanned from Admin QR or link), connect P2P via WebRTC
+    if (this.hubId && window.Peer) {
+      this.initPeerConnection();
+    } else if (this.backendApi && this.pollId) {
+      this.fetchPollFromBackend(this.pollId);
+    } else {
+      // Local check
+      const polls = Storage.getPolls();
+      if (this.pollId) {
+        this.poll = polls.find(p => p.id === this.pollId);
+      } else if (polls.length > 0) {
+        this.poll = polls[0];
+      }
+    }
 
     if (tokenParam) {
       const input = document.getElementById('voterTokenInput');
       if (input) input.value = tokenParam.trim().toUpperCase();
-      this.validateToken();
+      setTimeout(() => this.validateToken(), 500);
     }
   }
+
+  async detectBackendApi() {
+    const endpoints = ['api.php', '/api/'];
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(`${ep}?action=get_polls`, { method: 'GET', cache: 'no-cache' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.success) {
+            this.backendApi = ep;
+            break;
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  async fetchPollFromBackend(pollId) {
+    if (!this.backendApi) return;
+    try {
+      const res = await fetch(`${this.backendApi}?action=get_poll_data&pollId=${pollId}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.success && json.poll) {
+          this.poll = json.poll;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ===========================================================================
+  // P2P WEBRTC CONNECTION TO ADMIN HUB
+  // ===========================================================================
+
+  initPeerConnection() {
+    this.showFeedback('Conectando con la urna de la mesa electoral...', 'info');
+
+    try {
+      this.peer = new Peer({ debug: 1 });
+
+      this.peer.on('open', myId => {
+        // Connect to Admin Hub
+        this.hubConn = this.peer.connect(this.hubId, { reliable: true });
+
+        this.hubConn.on('open', () => {
+          this.isHubConnected = true;
+          this.showFeedback('⚜️ Conectado a la urna oficial de Scouts de Aragón.', 'success');
+          // Request poll data
+          this.hubConn.send({ type: 'GET_POLL', pollId: this.pollId });
+        });
+
+        this.hubConn.on('data', data => this.handleHubData(data));
+
+        this.hubConn.on('close', () => {
+          this.isHubConnected = false;
+        });
+
+        this.hubConn.on('error', err => {
+          console.warn('P2P connection error', err);
+        });
+      });
+
+      this.peer.on('error', err => {
+        console.warn('Peer error', err);
+        // Fallback to backend or local
+      });
+    } catch (e) {
+      console.warn('PeerJS init failed', e);
+    }
+  }
+
+  handleHubData(data) {
+    if (!data || !data.type) return;
+
+    if (data.type === 'POLL_DATA') {
+      if (data.poll) {
+        this.poll = data.poll;
+      }
+      return;
+    }
+
+    if (data.type === 'VERIFY_RESULT') {
+      if (data.success && data.poll) {
+        this.poll = data.poll;
+        this.activeToken = data.token;
+        this.showFeedback('✅ Código acreditado. Abriendo papeleta secreta...', 'success');
+        setTimeout(() => this.renderBallot(), 400);
+      } else {
+        this.showFeedback(`❌ ${data.error || 'Código no válido o ya consumido.'}`, 'error');
+      }
+      return;
+    }
+
+    if (data.type === 'VOTE_SUCCESS') {
+      this.onVoteSuccess(data.receiptHash, data.timestamp);
+      return;
+    }
+
+    if (data.type === 'VOTE_ERROR') {
+      alert(`Error al depositar el voto: ${data.error}`);
+    }
+  }
+
+  // ===========================================================================
+  // TOKEN VALIDATION (Cross-Browser Multi-Device)
+  // ===========================================================================
 
   async pasteToken() {
     try {
@@ -38,23 +169,55 @@ class VoterPortal {
     }
   }
 
-  validateToken() {
+  async validateToken() {
     const input = document.getElementById('voterTokenInput');
     const tokenVal = input ? input.value.trim().toUpperCase() : '';
-    const feedback = document.getElementById('tokenFeedbackMsg');
 
     if (!tokenVal) {
       this.showFeedback('Por favor introduce el código de votación recibido.', 'error');
       return;
     }
 
+    this.showFeedback('Comprobando código en el padrón electoral...', 'info');
+
+    // 1. If connected to Admin via P2P Hub (WebRTC)
+    if (this.isHubConnected && this.hubConn && this.hubConn.open) {
+      this.hubConn.send({
+        type: 'VERIFY_TOKEN',
+        pollId: this.pollId,
+        token: tokenVal
+      });
+      return;
+    }
+
+    // 2. If Backend API is available (server.ps1 or api.php)
+    if (this.backendApi) {
+      try {
+        const res = await fetch(`${this.backendApi}?action=verify_token&token=${encodeURIComponent(tokenVal)}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && json.poll) {
+            this.poll = json.poll;
+            this.activeToken = json.token;
+            this.showFeedback('✅ Código acreditado. Abriendo papeleta...', 'success');
+            setTimeout(() => this.renderBallot(), 400);
+            return;
+          } else {
+            this.showFeedback(`❌ ${json.error || 'Código no encontrado en el padrón.'}`, 'error');
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Fallback: LocalStorage check (same browser)
     const polls = Storage.getPolls();
     let matchingPoll = null;
     let foundToken = null;
 
     for (const p of polls) {
       const tokens = Storage.getTokens(p.id);
-      const match = tokens.find(t => t.token === tokenVal);
+      const match = toks.find(t => t.token === tokenVal);
       if (match) {
         matchingPoll = p;
         foundToken = match;
@@ -63,13 +226,13 @@ class VoterPortal {
     }
 
     if (!foundToken) {
-      this.showFeedback('❌ Código no válido o no encontrado en el padrón.', 'error');
+      this.showFeedback('❌ Código no reconocido en el padrón electoral.', 'error');
       return;
     }
 
     if (foundToken.status === 'used') {
       const dateText = foundToken.usedAt ? new Date(foundToken.usedAt).toLocaleTimeString() : '';
-      this.showFeedback(`⚠️ Este código ya fue utilizado${dateText ? ' a las ' + dateText : ''}. Cada código solo permite un único voto secreto.`, 'error');
+      this.showFeedback(`⚠️ Este código ya fue consumido${dateText ? ' a las ' + dateText : ''}. Cada delegado solo puede votar una vez.`, 'error');
       return;
     }
 
@@ -78,17 +241,22 @@ class VoterPortal {
       return;
     }
 
-    // Success: prepare ballot
     this.poll = matchingPoll;
     this.activeToken = foundToken.token;
     this.showFeedback('✅ Código acreditado. Abriendo papeleta secreta...', 'success');
-
-    setTimeout(() => {
-      this.renderBallot();
-    }, 400);
+    setTimeout(() => this.renderBallot(), 400);
   }
 
+  // ===========================================================================
+  // BALLOT INTERFACE
+  // ===========================================================================
+
   renderBallot() {
+    if (!this.poll) {
+      this.showFeedback('Error: No se han podido cargar los datos de la votación.', 'error');
+      return;
+    }
+
     document.getElementById('step-auth').classList.add('hidden');
     document.getElementById('step-ballot').classList.remove('hidden');
 
@@ -115,7 +283,7 @@ class VoterPortal {
       const inputName = isMultiple ? `opt_${opt.id}` : 'ballotChoiceRadio';
 
       label.innerHTML = `
-        <input type="${inputType}" name="${inputName}" value="${opt.id}" onchange="voterApp.onSelectionChange()" class="mt-1 w-5 h-5 text-purple-700 focus:ring-purple-600 rounded">
+        <input type="${inputType}" name="${inputName}" value="${opt.id}" onchange="voterApp.onSelectionChange()" class="mt-1 w-5 h-5 text-[#622599] focus:ring-purple-600 rounded">
         <div class="flex-1">
           <div class="flex items-center space-x-2">
             <span class="w-3.5 h-3.5 rounded-full flex-shrink-0" style="background-color: ${opt.color || '#622599'}"></span>
@@ -127,7 +295,6 @@ class VoterPortal {
       container.appendChild(label);
     });
 
-    // Blank vote wrapper
     const blankWrap = document.getElementById('blankVoteContainer');
     if (this.poll.rules.allowBlank) {
       blankWrap.classList.remove('hidden');
@@ -166,7 +333,6 @@ class VoterPortal {
       if (radio) selected = [radio.value];
     }
 
-    // Highlight styles
     document.querySelectorAll('.ballot-option-card').forEach(c => c.classList.remove('selected'));
     selected.forEach(val => {
       const card = document.getElementById(`card-${val}`);
@@ -211,7 +377,43 @@ class VoterPortal {
 
     if (!confirmModal) return;
 
-    // Invalidate token
+    // 1. Submit via P2P Hub to Admin
+    if (this.isHubConnected && this.hubConn && this.hubConn.open) {
+      this.hubConn.send({
+        type: 'PEER_CAST_VOTE',
+        pollId: this.poll.id,
+        token: this.activeToken,
+        selections: selected
+      });
+      return;
+    }
+
+    // 2. Submit via Backend API
+    if (this.backendApi) {
+      try {
+        const res = await fetch(`${this.backendApi}?action=cast_vote`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pollId: this.poll.id,
+            token: this.activeToken,
+            selections: selected
+          })
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success) {
+            this.onVoteSuccess(json.receiptHash, json.timestamp);
+            return;
+          } else {
+            alert(`Error: ${json.error}`);
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Submit locally (if same browser)
     const tokens = Storage.getTokens(this.poll.id);
     const tokenRec = tokens.find(t => t.token === this.activeToken);
     if (!tokenRec || tokenRec.status === 'used') {
@@ -224,7 +426,6 @@ class VoterPortal {
     tokenRec.usedAt = new Date().toISOString();
     Storage.saveTokens(this.poll.id, tokens);
 
-    // Cryptographic Blind Ballot
     const timestamp = new Date().toISOString();
     const receiptHash = await CryptoUtils.sha256(`${this.poll.id}:${this.activeToken}:${timestamp}:${Math.random()}`);
 
@@ -238,7 +439,10 @@ class VoterPortal {
     });
     Storage.saveBallots(this.poll.id, ballots);
 
-    // Drop animation & show success
+    this.onVoteSuccess(receiptHash, timestamp);
+  }
+
+  onVoteSuccess(receiptHash, timestamp) {
     const cardEl = document.getElementById('step-ballot');
     cardEl.classList.add('ballot-dropping');
 

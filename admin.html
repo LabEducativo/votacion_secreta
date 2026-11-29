@@ -72,7 +72,7 @@
       <form onsubmit="adminApp.verifyPin(event)" class="space-y-4">
         <div>
           <label for="adminPinInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Contraseña de Moderador</label>
-          <input type="password" id="adminPinInput" placeholder="Introduce el PIN de acceso" required autofocus
+          <input type="password" id="adminPinInput" placeholder="Introduce la contraseña de acceso" required autofocus
             class="w-full text-center text-lg font-bold px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-[#622599] focus:ring-4 focus:ring-purple-500/10 outline-none transition">
           <p id="adminPinError" class="mt-2 text-xs font-bold text-rose-600 min-h-[1rem]"></p>
         </div>
@@ -82,10 +82,6 @@
           <span>Entrar al Panel de Control</span>
         </button>
       </form>
-
-      <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-        <span>Contraseña por defecto: <code class="font-bold text-purple-800 bg-purple-50 px-1.5 py-0.5 rounded">scouts2026</code></span>
-      </div>
     </div>
   </div>
 
@@ -114,9 +110,9 @@
             <!-- options -->
           </select>
 
-          <button onclick="adminApp.openCreatePollModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center space-x-1 transition shadow">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Nueva Votación</span>
+          <button onclick="adminApp.openCreatePollModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center space-x-1.5 transition shadow">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nueva Votación</span>
           </button>
 
           <button onclick="adminApp.changePin()" title="Cambiar contraseña de admin" class="p-2 text-purple-200 hover:text-white rounded-xl hover:bg-white/10 transition">
@@ -133,341 +129,367 @@
     <!-- Content Workspace -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-      <!-- Active Poll Headline Bar -->
-      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1">
+      <!-- ===================================================================== -->
+      <!-- EMPTY STATE: Shown when there are 0 polls created                     -->
+      <!-- ===================================================================== -->
+      <div id="adminEmptyState" class="hidden bg-white rounded-3xl border border-slate-200 shadow-xl p-10 sm:p-16 text-center space-y-6 max-w-2xl mx-auto my-8 animate-scaleIn">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-purple-50 border border-purple-200 flex items-center justify-center text-[#622599] shadow-inner">
+          <i data-lucide="clipboard-list" class="w-10 h-10"></i>
+        </div>
+        <div class="space-y-2">
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900">No hay ninguna votación creada todavía</h2>
+          <p class="text-slate-500 text-sm max-w-md mx-auto leading-relaxed">
+            Para iniciar tu consulta o asamblea scout, pulsa el botón a continuación para configurar el título, las candidaturas u opciones y emitir los tokens de un solo uso.
+          </p>
+        </div>
+        <div class="pt-2">
+          <button onclick="adminApp.openCreatePollModal()" class="px-6 py-4 rounded-2xl bg-[#622599] hover:bg-[#4a1575] active:scale-[0.99] font-extrabold text-white text-base shadow-xl shadow-purple-900/25 inline-flex items-center space-x-2 transition cursor-pointer">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <span>Crear la Primera Votación</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- ACTIVE POLL VIEW: Shown when at least 1 poll exists                    -->
+      <!-- ===================================================================== -->
+      <div id="adminPollWorkspace" class="space-y-6">
+        <!-- Active Poll Headline Bar -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center space-x-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#622599]" id="activePollCategoryHeader">Asamblea General</span>
+              <div id="metricStatusBadge" class="flex items-center space-x-1 text-xs"></div>
+            </div>
+            <h2 class="text-2xl font-black text-slate-900" id="activePollTitleHeader">Título de la Consulta</h2>
+          </div>
+
           <div class="flex items-center space-x-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-[#622599]" id="activePollCategoryHeader">Asamblea General</span>
-            <div id="metricStatusBadge" class="flex items-center space-x-1 text-xs"></div>
-          </div>
-          <h2 class="text-2xl font-black text-slate-900" id="activePollTitleHeader">Título de la Consulta</h2>
-        </div>
+            <button id="btnToggleStatus" onclick="adminApp.togglePollStatus()" class="px-4 py-2 rounded-xl text-xs font-bold transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span id="btnToggleStatusText">Abrir Urna</span>
+            </button>
 
-        <div class="flex items-center space-x-2">
-          <button id="btnToggleStatus" onclick="adminApp.togglePollStatus()" class="px-4 py-2 rounded-xl text-xs font-bold transition">
-            <i data-lucide="play" class="w-3.5 h-3.5"></i>
-            <span id="btnToggleStatusText">Abrir Urna</span>
-          </button>
-
-          <button onclick="adminApp.deleteCurrentPoll()" title="Eliminar votación" class="p-2 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Metrics Counters -->
-      <div class="grid grid-cols-3 gap-4">
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-          <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Censo Acreditado</span>
-          <div class="text-2xl font-black text-slate-900 mt-0.5" id="metricCensus">0</div>
-          <span class="text-[10px] text-slate-400">Tokens emitidos</span>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-          <span class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Votos en la Urna</span>
-          <div class="text-2xl font-black text-[#622599] mt-0.5" id="metricBallots">0</div>
-          <span class="text-[10px] text-slate-400">Papeletas secretas</span>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-          <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Participación</span>
-          <div class="text-2xl font-black text-blue-700 mt-0.5" id="metricTurnout">0%</div>
-          <span class="text-[10px] text-slate-400">Porcentaje de censo</span>
-        </div>
-      </div>
-
-      <!-- Subtabs Container -->
-      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <!-- Subtab Navigation -->
-        <div class="border-b border-slate-200 flex flex-wrap bg-slate-50/80 px-4 pt-1 gap-2">
-          <button onclick="adminApp.switchTab('params')" id="tab-btn-params" class="px-4 py-3 font-bold text-xs border-b-2 border-[#622599] text-[#622599] flex items-center space-x-2">
-            <i data-lucide="sliders" class="w-4 h-4"></i>
-            <span>1. Parámetros de la Consulta</span>
-          </button>
-          <button onclick="adminApp.switchTab('tokens')" id="tab-btn-tokens" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
-            <i data-lucide="key" class="w-4 h-4"></i>
-            <span>2. Padrón de Tokens & Voto Único</span>
-          </button>
-          <button onclick="adminApp.switchTab('live')" id="tab-btn-live" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
-            <i data-lucide="tv" class="w-4 h-4"></i>
-            <span>3. Proyector de Sala & QR Móvil</span>
-          </button>
-          <button onclick="adminApp.switchTab('results')" id="tab-btn-results" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
-            <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
-            <span>4. Escrutinio & Acta Oficial</span>
-          </button>
-        </div>
-
-        <!-- PANE 1: PARÁMETROS -->
-        <div id="tab-pane-params" class="p-6 space-y-6">
-          <form onsubmit="adminApp.saveParams(event)" class="space-y-6">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <!-- General Info -->
-              <div class="space-y-4">
-                <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Título de la Votación</label>
-                  <input type="text" id="paramTitle" required class="w-full text-sm font-bold px-4 py-2.5 rounded-xl border border-slate-300 focus:border-[#622599] outline-none">
-                </div>
-                <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Descripción / Exposición de Motivos</label>
-                  <textarea id="paramDescription" rows="3" class="w-full text-xs px-4 py-2.5 rounded-xl border border-slate-300 outline-none"></textarea>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Ámbito / Grupo Scout / Asamblea</label>
-                  <input type="text" id="paramCategory" placeholder="Ej: Grupo Scout San Jorge, Asamblea General..." class="w-full text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-300 outline-none">
-                </div>
-              </div>
-
-              <!-- Rules & Electoral Constraints -->
-              <div class="space-y-4 bg-purple-50/40 p-5 rounded-2xl border border-purple-100">
-                <span class="text-xs font-bold uppercase tracking-wider text-[#622599] block">Reglas Electorales de la Consulta</span>
-
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Modalidad de Voto</label>
-                  <select id="paramVoteType" onchange="adminApp.onVoteTypeChange(this.value)" class="w-full text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
-                    <option value="single">Opción única (unipersonal / 1 solo voto)</option>
-                    <option value="multiple">Selección múltiple (hasta N opciones)</option>
-                  </select>
-                </div>
-
-                <div id="maxSelectionsWrapper" class="hidden">
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Máximo de opciones a elegir</label>
-                  <input type="number" id="paramMaxSelections" min="1" max="10" value="2" class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
-                </div>
-
-                <div class="flex items-center space-x-2 pt-1">
-                  <input type="checkbox" id="paramAllowBlank" class="w-4 h-4 text-[#622599] rounded">
-                  <label for="paramAllowBlank" class="text-xs font-bold text-slate-700">Permitir voto en blanco / abstención</label>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Visibilidad del Escrutinio</label>
-                  <select id="paramVisibility" class="w-full text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
-                    <option value="blind">Urna Ciega Estricta (Ocultos hasta cerrar la votación)</option>
-                    <option value="live">Escrutinio en Tiempo Real</option>
-                  </select>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Quórum Mínimo (%)</label>
-                    <input type="number" id="paramQuorum" min="0" max="100" value="0" class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Mayoría Requerida</label>
-                    <select id="paramMajority" class="w-full text-xs font-semibold px-2 py-2 rounded-xl bg-white border border-slate-300 outline-none">
-                      <option value="simple">Mayoría Simple</option>
-                      <option value="absolute">Mayoría Absoluta (>50%)</option>
-                      <option value="two_thirds">Mayoría Cualificada (2/3)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Dynamic Options Section -->
-            <div class="space-y-4 pt-4 border-t border-slate-200">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h4 class="text-sm font-bold text-slate-900">Opciones / Candidaturas de la Papeleta</h4>
-                  <p class="text-xs text-slate-500">Define las alternativas que verán los electores al votar</p>
-                </div>
-                <button type="button" onclick="adminApp.addOptionRow()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                  <span>Añadir Opción</span>
-                </button>
-              </div>
-
-              <div id="optionsEditorList" class="space-y-2.5">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-
-            <div class="flex justify-end pt-4">
-              <button type="submit" class="px-6 py-2.5 rounded-xl font-bold text-xs bg-[#622599] hover:bg-[#4a1575] text-white shadow-md flex items-center space-x-2">
-                <i data-lucide="save" class="w-4 h-4"></i>
-                <span>Guardar Parámetros de la Consulta</span>
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- PANE 2: TOKENS & CENSUS -->
-        <div id="tab-pane-tokens" class="hidden p-6 space-y-6">
-          <div class="bg-gradient-to-r from-purple-50 to-amber-50 border border-purple-200 p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1">
-              <h4 class="text-sm font-bold text-purple-950 flex items-center space-x-2">
-                <i data-lucide="shield" class="w-4 h-4 text-[#622599]"></i>
-                <span>Garantía de Un Solo Voto & Secreto de Urna</span>
-              </h4>
-              <p class="text-xs text-purple-900/80 max-w-xl leading-relaxed">
-                Cada token es entregado a un delegado o votante. Al emitir el voto, el token pasa inmediatamente a estado <span class="font-bold text-rose-700 underline">CONSUMIDO</span> y se invalida para siempre. La papeleta se deposita de forma anónima sin asociar token ni identidad.
-              </p>
-            </div>
-
-            <!-- Batch Generator -->
-            <div class="flex items-center space-x-2 bg-white p-2 rounded-xl border border-purple-200 shadow-sm">
-              <input type="number" id="batchCountInput" value="10" min="1" max="500" class="w-18 text-center font-bold text-xs px-2 py-1.5 border border-slate-200 rounded-lg outline-none">
-              <button onclick="adminApp.generateBatchTokens()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                <span>Emitir Tokens</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-2">
-              <span class="text-xs font-bold text-slate-500 uppercase">Filtrar:</span>
-              <button onclick="adminApp.filterTokens('all')" id="btn-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#622599] text-white">Todos (<span id="countAll">0</span>)</button>
-              <button onclick="adminApp.filterTokens('unused')" id="btn-filter-unused" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Disponibles (<span id="countUnused">0</span>)</button>
-              <button onclick="adminApp.filterTokens('used')" id="btn-filter-used" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Consumidos (<span id="countUsed">0</span>)</button>
-            </div>
-
-            <div class="flex items-center space-x-2">
-              <button onclick="adminApp.exportCSV()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>Exportar CSV</span>
-              </button>
-              <button onclick="adminApp.printTokensCards()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-                <span>Imprimir Tarjetas QR</span>
-              </button>
-              <button onclick="adminApp.openImportCensusModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
-                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>Importar Censo</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Tokens Table -->
-          <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold sticky top-0">
-                <tr>
-                  <th class="py-3 px-4">#</th>
-                  <th class="py-3 px-4">Token Único</th>
-                  <th class="py-3 px-4">Asignado a</th>
-                  <th class="py-3 px-4">Estado</th>
-                  <th class="py-3 px-4">Hora Uso</th>
-                  <th class="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="tokensTbody" class="divide-y divide-slate-100">
-                <!-- Populated dynamically -->
-              </tbody>
-            </table>
+            <button onclick="adminApp.deleteCurrentPoll()" title="Eliminar votación" class="p-2 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
           </div>
         </div>
 
-        <!-- PANE 3: ROOM PROJECTOR & MOBILE QR -->
-        <div id="tab-pane-live" class="hidden p-6 space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            <div class="space-y-4">
-              <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-[#622599]">
-                <span class="w-2 h-2 rounded-full bg-[#622599] animate-ping"></span>
-                <span>Urna Conectada en Tiempo Real</span>
-              </span>
-              <h3 class="text-2xl font-black text-slate-900">Votación en Sala con Móvil</h3>
-              <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                Proyecta este código QR en la pantalla de la asamblea o reunión. Los delegados y asistentes lo escanean con su móvil para acceder directamente a la papeleta de votación. Cada uno introduce su token único.
-              </p>
-
-              <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-                <span class="text-xs font-bold text-slate-500 uppercase">Enlace directo a la votación para electores:</span>
-                <div class="flex items-center space-x-2">
-                  <input type="text" id="shareVoterUrlInput" readonly class="w-full text-xs font-mono bg-white px-3 py-2 rounded-xl border border-slate-200 select-all outline-none">
-                  <button onclick="adminApp.copy(document.getElementById('shareVoterUrlInput').value, 'Enlace de votantes copiado')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex-shrink-0 flex items-center space-x-1">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>Copiar</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="flex items-center space-x-4 text-xs text-slate-500">
-                <div>ID Sala P2P: <code id="peerRoomId" class="font-bold text-purple-900">Conectando...</code></div>
-                <div>Votantes conectados: <strong id="peerPeersCount" class="text-slate-900 font-bold">0</strong></div>
-              </div>
-            </div>
-
-            <!-- Big Projected QR Box -->
-            <div class="flex flex-col items-center justify-center p-8 bg-slate-50 rounded-3xl border-2 border-dashed border-purple-200 text-center space-y-4">
-              <div id="roomQrBox" class="p-4 bg-white rounded-2xl shadow-lg border border-purple-100"></div>
-              <span class="text-xs font-bold text-[#622599]">Escanea con la cámara de tu móvil para emitir tu voto</span>
-            </div>
+        <!-- Quick Metrics Counters -->
+        <div class="grid grid-cols-3 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Censo Acreditado</span>
+            <div class="text-2xl font-black text-slate-900 mt-0.5" id="metricCensus">0</div>
+            <span class="text-[10px] text-slate-400">Tokens emitidos</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Votos en la Urna</span>
+            <div class="text-2xl font-black text-[#622599] mt-0.5" id="metricBallots">0</div>
+            <span class="text-[10px] text-slate-400">Papeletas secretas</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Participación</span>
+            <div class="text-2xl font-black text-blue-700 mt-0.5" id="metricTurnout">0%</div>
+            <span class="text-[10px] text-slate-400">Porcentaje de censo</span>
           </div>
         </div>
 
-        <!-- PANE 4: SCRUTINY & RESULTS -->
-        <div id="tab-pane-results" class="hidden p-6 space-y-8">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <h3 class="text-2xl font-black text-slate-900" id="scrutinyPollTitle">Escrutinio Oficial</h3>
-              <p class="text-slate-500 text-xs">Recuento y certificación del censo y las papeletas depositadas</p>
-            </div>
-            <button onclick="adminApp.downloadOfficialMinutes()" class="px-5 py-2.5 rounded-2xl font-bold text-xs bg-[#4a1575] hover:bg-[#380f5a] text-white flex items-center space-x-2 shadow-sm transition">
-              <i data-lucide="file-text" class="w-4 h-4"></i>
-              <span>Descargar Acta Oficial de Escrutinio</span>
+        <!-- Subtabs Container -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Subtab Navigation -->
+          <div class="border-b border-slate-200 flex flex-wrap bg-slate-50/80 px-4 pt-1 gap-2">
+            <button onclick="adminApp.switchTab('params')" id="tab-btn-params" class="px-4 py-3 font-bold text-xs border-b-2 border-[#622599] text-[#622599] flex items-center space-x-2">
+              <i data-lucide="sliders" class="w-4 h-4"></i>
+              <span>1. Parámetros de la Consulta</span>
+            </button>
+            <button onclick="adminApp.switchTab('tokens')" id="tab-btn-tokens" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+              <i data-lucide="key" class="w-4 h-4"></i>
+              <span>2. Padrón de Tokens & Voto Único</span>
+            </button>
+            <button onclick="adminApp.switchTab('live')" id="tab-btn-live" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+              <i data-lucide="tv" class="w-4 h-4"></i>
+              <span>3. Proyector de Sala & QR Móvil</span>
+            </button>
+            <button onclick="adminApp.switchTab('results')" id="tab-btn-results" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+              <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+              <span>4. Escrutinio & Acta Oficial</span>
             </button>
           </div>
 
-          <!-- Stats 4-box -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-              <span class="text-[10px] font-bold uppercase text-slate-500">Censo Convocado</span>
-              <div class="text-2xl font-black text-slate-900" id="scrCensus">0</div>
-            </div>
-            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-              <span class="text-[10px] font-bold uppercase text-purple-700">Votos Válidos</span>
-              <div class="text-2xl font-black text-[#622599]" id="scrValid">0</div>
-              <span class="text-[10px] text-slate-400" id="scrBlank">0 en blanco</span>
-            </div>
-            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-              <span class="text-[10px] font-bold uppercase text-blue-700">Participación</span>
-              <div class="text-2xl font-black text-blue-700" id="scrTurnout">0%</div>
-              <span class="text-[10px]" id="scrQuorumVerdict">Quórum</span>
-            </div>
-            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-              <span class="text-[10px] font-bold uppercase text-amber-700">Opción Ganadora</span>
-              <div class="text-base font-black text-amber-900 truncate" id="scrWinner">--</div>
-              <span class="text-[10px] font-bold text-amber-800" id="scrMajorityVerdict">Mayoría</span>
-            </div>
+          <!-- PANE 1: PARÁMETROS -->
+          <div id="tab-pane-params" class="p-6 space-y-6">
+            <form onsubmit="adminApp.saveParams(event)" class="space-y-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- General Info -->
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Título de la Votación</label>
+                    <input type="text" id="paramTitle" required class="w-full text-sm font-bold px-4 py-2.5 rounded-xl border border-slate-300 focus:border-[#622599] outline-none">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Descripción / Exposición de Motivos</label>
+                    <textarea id="paramDescription" rows="3" class="w-full text-xs px-4 py-2.5 rounded-xl border border-slate-300 outline-none"></textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Ámbito / Grupo Scout / Asamblea</label>
+                    <input type="text" id="paramCategory" placeholder="Ej: Grupo Scout San Jorge, Asamblea General..." class="w-full text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-300 outline-none">
+                  </div>
+                </div>
+
+                <!-- Rules & Electoral Constraints -->
+                <div class="space-y-4 bg-purple-50/40 p-5 rounded-2xl border border-purple-100">
+                  <span class="text-xs font-bold uppercase tracking-wider text-[#622599] block">Reglas Electorales de la Consulta</span>
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Modalidad de Voto</label>
+                    <select id="paramVoteType" onchange="adminApp.onVoteTypeChange(this.value)" class="w-full text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
+                      <option value="single">Opción única (unipersonal / 1 solo voto)</option>
+                      <option value="multiple">Selección múltiple (hasta N opciones)</option>
+                    </select>
+                  </div>
+
+                  <div id="maxSelectionsWrapper" class="hidden">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Máximo de opciones a elegir</label>
+                    <input type="number" id="paramMaxSelections" min="1" max="10" value="2" class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
+                  </div>
+
+                  <div class="flex items-center space-x-2 pt-1">
+                    <input type="checkbox" id="paramAllowBlank" class="w-4 h-4 text-[#622599] rounded">
+                    <label for="paramAllowBlank" class="text-xs font-bold text-slate-700">Permitir voto en blanco / abstención</label>
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Visibilidad del Escrutinio</label>
+                    <select id="paramVisibility" class="w-full text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
+                      <option value="blind">Urna Ciega Estricta (Ocultos hasta cerrar la votación)</option>
+                      <option value="live">Escrutinio en Tiempo Real</option>
+                    </select>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-600 mb-1">Quórum Mínimo (%)</label>
+                      <input type="number" id="paramQuorum" min="0" max="100" value="0" class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-600 mb-1">Mayoría Requerida</label>
+                      <select id="paramMajority" class="w-full text-xs font-semibold px-2 py-2 rounded-xl bg-white border border-slate-300 outline-none">
+                        <option value="simple">Mayoría Simple</option>
+                        <option value="absolute">Mayoría Absoluta (>50%)</option>
+                        <option value="two_thirds">Mayoría Cualificada (2/3)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dynamic Options Section -->
+              <div class="space-y-4 pt-4 border-t border-slate-200">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h4 class="text-sm font-bold text-slate-900">Opciones / Candidaturas de la Papeleta</h4>
+                    <p class="text-xs text-slate-500">Define las alternativas que verán los electores al votar</p>
+                  </div>
+                  <button type="button" onclick="adminApp.addOptionRow()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Añadir Opción</span>
+                  </button>
+                </div>
+
+                <div id="optionsEditorList" class="space-y-2.5">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-4">
+                <button type="submit" class="px-6 py-2.5 rounded-xl font-bold text-xs bg-[#622599] hover:bg-[#4a1575] text-white shadow-md flex items-center space-x-2">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Guardar Parámetros de la Consulta</span>
+                </button>
+              </div>
+            </form>
           </div>
 
-          <!-- Chart & Options List -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Distribución de Votos</h4>
-              <div class="h-64 sm:h-72 w-full">
-                <canvas id="scrutinyChart"></canvas>
+          <!-- PANE 2: TOKENS & CENSUS -->
+          <div id="tab-pane-tokens" class="hidden p-6 space-y-6">
+            <div class="bg-gradient-to-r from-purple-50 to-amber-50 border border-purple-200 p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h4 class="text-sm font-bold text-purple-950 flex items-center space-x-2">
+                  <i data-lucide="shield" class="w-4 h-4 text-[#622599]"></i>
+                  <span>Garantía de Un Solo Voto & Secreto de Urna</span>
+                </h4>
+                <p class="text-xs text-purple-900/80 max-w-xl leading-relaxed">
+                  Cada token es entregado a un delegado o votante. Al emitir el voto, el token pasa inmediatamente a estado <span class="font-bold text-rose-700 underline">CONSUMIDO</span> y se invalida para siempre. La papeleta se deposita de forma anónima sin asociar token ni identidad.
+                </p>
+              </div>
+
+              <!-- Batch Generator -->
+              <div class="flex items-center space-x-2 bg-white p-2 rounded-xl border border-purple-200 shadow-sm">
+                <input type="number" id="batchCountInput" value="10" min="1" max="500" class="w-18 text-center font-bold text-xs px-2 py-1.5 border border-slate-200 rounded-lg outline-none">
+                <button onclick="adminApp.generateBatchTokens()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>Emitir Tokens</span>
+                </button>
               </div>
             </div>
-            <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Escrutinio por Candidatura</h4>
-              <div id="scrutinyRankedList" class="space-y-2.5"></div>
-            </div>
-          </div>
 
-          <!-- Cryptographic Audit Ledger -->
-          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
-            <div class="flex items-center space-x-2">
-              <i data-lucide="shield-check" class="w-4 h-4 text-[#622599]"></i>
-              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Libro Mayor de Auditoría de Urna (Recibos SHA-256)</h4>
+            <!-- Actions -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center space-x-2">
+                <span class="text-xs font-bold text-slate-500 uppercase">Filtrar:</span>
+                <button onclick="adminApp.filterTokens('all')" id="btn-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#622599] text-white">Todos (<span id="countAll">0</span>)</button>
+                <button onclick="adminApp.filterTokens('unused')" id="btn-filter-unused" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Disponibles (<span id="countUnused">0</span>)</button>
+                <button onclick="adminApp.filterTokens('used')" id="btn-filter-used" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Consumidos (<span id="countUsed">0</span>)</button>
+              </div>
+
+              <div class="flex items-center space-x-2">
+                <button onclick="adminApp.exportCSV()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Exportar CSV</span>
+                </button>
+                <button onclick="adminApp.printTokensCards()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  <span>Imprimir Tarjetas QR</span>
+                </button>
+                <button onclick="adminApp.openImportCensusModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>Importar Censo</span>
+                </button>
+              </div>
             </div>
-            <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-xl bg-white">
-              <table class="w-full text-left">
-                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] sticky top-0 font-bold border-b border-slate-200">
+
+            <!-- Tokens Table -->
+            <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold sticky top-0">
                   <tr>
-                    <th class="py-2 px-3"># Papeleta</th>
-                    <th class="py-2 px-3">Hash Recibo Criptográfico</th>
-                    <th class="py-2 px-3">Hora Depósito</th>
-                    <th class="py-2 px-3 text-right">Estado</th>
+                    <th class="py-3 px-4">#</th>
+                    <th class="py-3 px-4">Token Único</th>
+                    <th class="py-3 px-4">Asignado a</th>
+                    <th class="py-3 px-4">Estado</th>
+                    <th class="py-3 px-4">Hora Uso</th>
+                    <th class="py-3 px-4 text-right">Acciones</th>
                   </tr>
                 </thead>
-                <tbody id="scrutinyAuditTbody" class="divide-y divide-slate-100"></tbody>
+                <tbody id="tokensTbody" class="divide-y divide-slate-100">
+                  <!-- Populated dynamically -->
+                </tbody>
               </table>
             </div>
           </div>
-        </div>
 
+          <!-- PANE 3: ROOM PROJECTOR & MOBILE QR -->
+          <div id="tab-pane-live" class="hidden p-6 space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+              <div class="space-y-4">
+                <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-[#622599]">
+                  <span class="w-2 h-2 rounded-full bg-[#622599] animate-ping"></span>
+                  <span>Urna Conectada en Tiempo Real</span>
+                </span>
+                <h3 class="text-2xl font-black text-slate-900">Votación en Sala con Móvil</h3>
+                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">
+                  Proyecta este código QR en la pantalla de la asamblea o reunión. Los delegados y asistentes lo escanean con su móvil para acceder directamente a la papeleta de votación. Cada uno introduce su token único.
+                </p>
+
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                  <span class="text-xs font-bold text-slate-500 uppercase">Enlace directo a la votación para electores:</span>
+                  <div class="flex items-center space-x-2">
+                    <input type="text" id="shareVoterUrlInput" readonly class="w-full text-xs font-mono bg-white px-3 py-2 rounded-xl border border-slate-200 select-all outline-none">
+                    <button onclick="adminApp.copy(document.getElementById('shareVoterUrlInput').value, 'Enlace de votantes copiado')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex-shrink-0 flex items-center space-x-1">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex items-center space-x-4 text-xs text-slate-500">
+                  <div>ID Sala P2P: <code id="peerRoomId" class="font-bold text-purple-900">Conectando...</code></div>
+                  <div>Votantes conectados: <strong id="peerPeersCount" class="text-slate-900 font-bold">0</strong></div>
+                </div>
+              </div>
+
+              <!-- Big Projected QR Box -->
+              <div class="flex flex-col items-center justify-center p-8 bg-slate-50 rounded-3xl border-2 border-dashed border-purple-200 text-center space-y-4">
+                <div id="roomQrBox" class="p-4 bg-white rounded-2xl shadow-lg border border-purple-100"></div>
+                <span class="text-xs font-bold text-[#622599]">Escanea con la cámara de tu móvil para emitir tu voto</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 4: SCRUTINY & RESULTS -->
+          <div id="tab-pane-results" class="hidden p-6 space-y-8">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h3 class="text-2xl font-black text-slate-900" id="scrutinyPollTitle">Escrutinio Oficial</h3>
+                <p class="text-slate-500 text-xs">Recuento y certificación del censo y las papeletas depositadas</p>
+              </div>
+              <button onclick="adminApp.downloadOfficialMinutes()" class="px-5 py-2.5 rounded-2xl font-bold text-xs bg-[#4a1575] hover:bg-[#380f5a] text-white flex items-center space-x-2 shadow-sm transition">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>Descargar Acta Oficial de Escrutinio</span>
+              </button>
+            </div>
+
+            <!-- Stats 4-box -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-slate-500">Censo Convocado</span>
+                <div class="text-2xl font-black text-slate-900" id="scrCensus">0</div>
+              </div>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-purple-700">Votos Válidos</span>
+                <div class="text-2xl font-black text-[#622599]" id="scrValid">0</div>
+                <span class="text-[10px] text-slate-400" id="scrBlank">0 en blanco</span>
+              </div>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-blue-700">Participación</span>
+                <div class="text-2xl font-black text-blue-700" id="scrTurnout">0%</div>
+                <span class="text-[10px]" id="scrQuorumVerdict">Quórum</span>
+              </div>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-amber-700">Opción Ganadora</span>
+                <div class="text-base font-black text-amber-900 truncate" id="scrWinner">--</div>
+                <span class="text-[10px] font-bold text-amber-800" id="scrMajorityVerdict">Mayoría</span>
+              </div>
+            </div>
+
+            <!-- Chart & Options List -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Distribución de Votos</h4>
+                <div class="h-64 sm:h-72 w-full">
+                  <canvas id="scrutinyChart"></canvas>
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Escrutinio por Candidatura</h4>
+                <div id="scrutinyRankedList" class="space-y-2.5"></div>
+              </div>
+            </div>
+
+            <!-- Cryptographic Audit Ledger -->
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#622599]"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Libro Mayor de Auditoría de Urna (Recibos SHA-256)</h4>
+              </div>
+              <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-xl bg-white">
+                <table class="w-full text-left">
+                  <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] sticky top-0 font-bold border-b border-slate-200">
+                    <tr>
+                      <th class="py-2 px-3"># Papeleta</th>
+                      <th class="py-2 px-3">Hash Recibo Criptográfico</th>
+                      <th class="py-2 px-3">Hora Depósito</th>
+                      <th class="py-2 px-3 text-right">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="scrutinyAuditTbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </div>
     </main>
   </div>
@@ -493,7 +515,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Descripción / Motivos</label>
-          <textarea id="newDesc" rows="2" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none"></textarea>
+          <textarea id="newDesc" rows="2" placeholder="Explicación de la moción o candidaturas..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
