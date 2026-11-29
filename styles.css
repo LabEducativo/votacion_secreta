@@ -1,0 +1,131 @@
+/* ==========================================================================
+   VotoSecreto - Custom Stylesheet & Print Optimizations
+   ========================================================================== */
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-scaleIn {
+  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Nav Tab Active states */
+.nav-tab.active {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Option card selection styling */
+.option-card {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.option-card:hover {
+  transform: translateY(-1px);
+}
+.option-card.selected {
+  border-color: #10b981 !important;
+  background-color: #f0fdf4 !important;
+  box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.15);
+}
+
+/* Ballot Box slot animation */
+@keyframes ballotDrop {
+  0% {
+    transform: translateY(-20px) scale(0.9);
+    opacity: 0;
+  }
+  50% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(40px) scale(0.8);
+    opacity: 0;
+  }
+}
+
+.ballot-dropping {
+  animation: ballotDrop 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* PRINT STYLES: When printing tokens or ballot cards */
+@media print {
+  header,
+  nav,
+  #connectionPill,
+  .no-print,
+  #toastContainer,
+  button {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .modal {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .modal > div {
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  #printableCardsContainer {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 16px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .print-card-item {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    border: 2px dashed #64748b !important;
+    border-radius: 12px !important;
+    padding: 16px !important;
+    background: white !important;
+  }
+}
