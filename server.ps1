@@ -91,6 +91,19 @@ while ($listener.IsListening) {
                 $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 5))
                 $response.OutputStream.Write($buffer, 0, $buffer.Length)
             }
+            elseif ($action -eq "get_poll_data") {
+                $pollId = $request.QueryString["pollId"]
+                $poll = $null
+                foreach ($p in $store.polls) {
+                    if ($p.id -eq $pollId) { $poll = $p; break }
+                }
+                $pid = $pollId
+                $toks = $store.tokens.$pid
+                $blts = $store.ballots.$pid
+                $out = @{ success = $true; poll = $poll; tokens = $toks; ballots = $blts }
+                $buffer = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $out -Depth 5))
+                $response.OutputStream.Write($buffer, 0, $buffer.Length)
+            }
             elseif ($action -eq "verify_token") {
                 $token = ($request.QueryString["token"] + "").Trim().ToUpper()
                 $foundToken = $null

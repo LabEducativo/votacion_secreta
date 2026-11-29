@@ -124,9 +124,13 @@ class VoterPortal {
   handleHubData(data) {
     if (!data || !data.type) return;
 
-    if (data.type === 'POLL_DATA') {
+    if (data.type === 'POLL_DATA' || data.type === 'POLL_UPDATED') {
       if (data.poll) {
         this.poll = data.poll;
+        const ballotBox = document.getElementById('step-ballot');
+        if (ballotBox && !ballotBox.classList.contains('hidden')) {
+          this.renderBallot();
+        }
       }
       return;
     }
@@ -217,7 +221,7 @@ class VoterPortal {
 
     for (const p of polls) {
       const tokens = Storage.getTokens(p.id);
-      const match = toks.find(t => t.token === tokenVal);
+      const match = tokens.find(t => t.token === tokenVal);
       if (match) {
         matchingPoll = p;
         foundToken = match;
@@ -296,7 +300,8 @@ class VoterPortal {
     });
 
     const blankWrap = document.getElementById('blankVoteContainer');
-    if (this.poll.rules.allowBlank) {
+    const isBlankAllowed = this.poll.rules && (this.poll.rules.allowBlank === true || this.poll.rules.allowBlank === 'true');
+    if (isBlankAllowed) {
       blankWrap.classList.remove('hidden');
     } else {
       blankWrap.classList.add('hidden');

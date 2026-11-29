@@ -205,7 +205,7 @@
             </button>
             <button onclick="adminApp.switchTab('tokens')" id="tab-btn-tokens" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
               <i data-lucide="key" class="w-4 h-4"></i>
-              <span>2. Padrón de Tokens & Voto Único</span>
+              <span>2. Padrón de Tokens & Voto Único (QR)</span>
             </button>
             <button onclick="adminApp.switchTab('live')" id="tab-btn-live" class="px-4 py-3 font-bold text-xs border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
               <i data-lucide="tv" class="w-4 h-4"></i>
@@ -254,9 +254,13 @@
                     <input type="number" id="paramMaxSelections" min="1" max="10" value="2" class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-300 outline-none">
                   </div>
 
-                  <div class="flex items-center space-x-2 pt-1">
-                    <input type="checkbox" id="paramAllowBlank" class="w-4 h-4 text-[#622599] rounded">
-                    <label for="paramAllowBlank" class="text-xs font-bold text-slate-700">Permitir voto en blanco / abstención</label>
+                  <!-- Configuración de Voto en Blanco Destacada -->
+                  <div class="p-3.5 bg-white rounded-xl border border-purple-200/80 shadow-sm flex items-center justify-between gap-3">
+                    <div>
+                      <label for="paramAllowBlank" class="text-xs font-bold text-slate-900 block cursor-pointer">Permitir Voto en Blanco / Abstención</label>
+                      <span class="text-[11px] text-slate-500 block">Habilita la papeleta en blanco para que los delegados puedan abstenerse</span>
+                    </div>
+                    <input type="checkbox" id="paramAllowBlank" class="w-5 h-5 text-[#622599] rounded focus:ring-purple-500 cursor-pointer">
                   </div>
 
                   <div>
@@ -289,9 +293,9 @@
                 <div class="flex items-center justify-between">
                   <div>
                     <h4 class="text-sm font-bold text-slate-900">Opciones / Candidaturas de la Papeleta</h4>
-                    <p class="text-xs text-slate-500">Define las alternativas que verán los electores al votar</p>
+                    <p class="text-xs text-slate-500">Define las alternativas que verán los electores al votar (puedes añadir tantas como necesites)</p>
                   </div>
-                  <button type="button" onclick="adminApp.addOptionRow()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1">
+                  <button type="button" onclick="adminApp.addOptionRow()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1 shadow-sm">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                     <span>Añadir Opción</span>
                   </button>
@@ -303,15 +307,15 @@
               </div>
 
               <div class="flex justify-end pt-4">
-                <button type="submit" class="px-6 py-2.5 rounded-xl font-bold text-xs bg-[#622599] hover:bg-[#4a1575] text-white shadow-md flex items-center space-x-2">
+                <button type="submit" class="px-6 py-2.5 rounded-xl font-bold text-xs bg-[#622599] hover:bg-[#4a1575] text-white shadow-md flex items-center space-x-2 cursor-pointer">
                   <i data-lucide="save" class="w-4 h-4"></i>
-                  <span>Guardar Parámetros de la Consulta</span>
+                  <span>Guardar Parámetros y Opciones</span>
                 </button>
               </div>
             </form>
           </div>
 
-          <!-- PANE 2: TOKENS & CENSUS -->
+          <!-- PANE 2: TOKENS & CENSUS (CON SOPORTE QR COMPLETO) -->
           <div id="tab-pane-tokens" class="hidden p-6 space-y-6">
             <div class="bg-gradient-to-r from-purple-50 to-amber-50 border border-purple-200 p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div class="space-y-1">
@@ -320,7 +324,7 @@
                   <span>Garantía de Un Solo Voto & Secreto de Urna</span>
                 </h4>
                 <p class="text-xs text-purple-900/80 max-w-xl leading-relaxed">
-                  Cada token es entregado a un delegado o votante. Al emitir el voto, el token pasa inmediatamente a estado <span class="font-bold text-rose-700 underline">CONSUMIDO</span> y se invalida para siempre. La papeleta se deposita de forma anónima sin asociar token ni identidad.
+                  Cada token es un código individual e irrepetible. Cada token dispone de su propio <strong>Código QR personal</strong>. Al escanearlo, el votante entra directamente con su acreditación lista y, tras votar, el token queda permanentemente <span class="font-bold text-rose-700 underline">CONSUMIDO</span>.
                 </p>
               </div>
 
@@ -334,21 +338,39 @@
               </div>
             </div>
 
-            <!-- Actions -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center space-x-2">
-                <span class="text-xs font-bold text-slate-500 uppercase">Filtrar:</span>
-                <button onclick="adminApp.filterTokens('all')" id="btn-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#622599] text-white">Todos (<span id="countAll">0</span>)</button>
-                <button onclick="adminApp.filterTokens('unused')" id="btn-filter-unused" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Disponibles (<span id="countUnused">0</span>)</button>
-                <button onclick="adminApp.filterTokens('used')" id="btn-filter-used" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Consumidos (<span id="countUsed">0</span>)</button>
+            <!-- View Switcher & Actions Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <!-- Left: View Mode & Filters -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 border border-slate-200">
+                  <button onclick="adminApp.setTokensViewMode('table')" id="btn-view-table" class="px-3 py-1 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm flex items-center space-x-1">
+                    <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                    <span>Vista Tabla</span>
+                  </button>
+                  <button onclick="adminApp.setTokensViewMode('cards')" id="btn-view-cards" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center space-x-1">
+                    <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                    <span>Mosaico de Códigos QR</span>
+                  </button>
+                </div>
+
+                <div class="flex items-center space-x-1 pl-2">
+                  <button onclick="adminApp.filterTokens('all')" id="btn-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#622599] text-white">Todos (<span id="countAll">0</span>)</button>
+                  <button onclick="adminApp.filterTokens('unused')" id="btn-filter-unused" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Disponibles (<span id="countUnused">0</span>)</button>
+                  <button onclick="adminApp.filterTokens('used')" id="btn-filter-used" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Consumidos (<span id="countUsed">0</span>)</button>
+                </div>
               </div>
 
-              <div class="flex items-center space-x-2">
+              <!-- Right: Search & Actions -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative">
+                  <input type="text" id="tokenSearchInput" oninput="adminApp.onTokenSearch(this.value)" placeholder="Buscar token o nombre..." class="text-xs px-3 py-1.5 pl-8 rounded-xl border border-slate-200 outline-none w-44 sm:w-52 font-mono">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                </div>
                 <button onclick="adminApp.exportCSV()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i>
                   <span>Exportar CSV</span>
                 </button>
-                <button onclick="adminApp.printTokensCards()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center space-x-1">
+                <button onclick="adminApp.printTokensCards()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#622599] hover:bg-[#4a1575] text-white flex items-center space-x-1 shadow-sm">
                   <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                   <span>Imprimir Tarjetas QR</span>
                 </button>
@@ -359,8 +381,8 @@
               </div>
             </div>
 
-            <!-- Tokens Table -->
-            <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto">
+            <!-- VIEW 1: TOKENS TABLE (Default) -->
+            <div id="tokensTableViewContainer" class="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto">
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold sticky top-0">
                   <tr>
@@ -369,6 +391,7 @@
                     <th class="py-3 px-4">Asignado a</th>
                     <th class="py-3 px-4">Estado</th>
                     <th class="py-3 px-4">Hora Uso</th>
+                    <th class="py-3 px-4 text-center">Código QR</th>
                     <th class="py-3 px-4 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -377,21 +400,57 @@
                 </tbody>
               </table>
             </div>
+
+            <!-- VIEW 2: TOKENS QR CARDS MOSAIC -->
+            <div id="tokensCardsViewContainer" class="hidden">
+              <div id="tokensCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-h-[32rem] overflow-y-auto p-1">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
           </div>
 
-          <!-- PANE 3: ROOM PROJECTOR & MOBILE QR -->
+          <!-- PANE 3: ROOM PROJECTOR & MOBILE QR (GUÍA PASO A PASO & PANTALLA COMPLETA) -->
           <div id="tab-pane-live" class="hidden p-6 space-y-6">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-              <div class="space-y-4">
-                <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-[#622599]">
-                  <span class="w-2 h-2 rounded-full bg-[#622599] animate-ping"></span>
-                  <span>Urna Conectada en Tiempo Real</span>
-                </span>
-                <h3 class="text-2xl font-black text-slate-900">Votación en Sala con Móvil</h3>
-                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                  Proyecta este código QR en la pantalla de la asamblea o reunión. Los delegados y asistentes lo escanean con su móvil para acceder directamente a la papeleta de votación. Cada uno introduce su token único.
-                </p>
+            <!-- Instructions Banner -->
+            <div class="bg-gradient-to-r from-purple-50 via-slate-50 to-amber-50 p-6 rounded-3xl border border-purple-200/80 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#622599] text-white">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                    <span>¿Cómo funciona el Proyector de Sala?</span>
+                  </span>
+                  <h3 class="text-2xl font-black text-slate-900">Votación en Vivo para Asambleas</h3>
+                </div>
+                <!-- Fullscreen Projector Button -->
+                <button onclick="adminApp.openProjectorFullscreen()" class="px-5 py-3 rounded-2xl font-extrabold text-sm bg-[#622599] hover:bg-[#4a1575] active:scale-[0.98] text-white shadow-xl shadow-purple-900/20 flex items-center space-x-2 transition cursor-pointer flex-shrink-0">
+                  <i data-lucide="maximize" class="w-4 h-4"></i>
+                  <span>📺 Abrir Proyector a Pantalla Completa</span>
+                </button>
+              </div>
 
+              <!-- 3 Steps Visual Guide -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                <div class="p-4 bg-white rounded-2xl border border-purple-100 shadow-sm space-y-2">
+                  <div class="w-8 h-8 rounded-xl bg-purple-100 text-[#622599] font-black text-sm flex items-center justify-center">1</div>
+                  <h4 class="font-extrabold text-xs text-slate-900">Proyecta la pantalla</h4>
+                  <p class="text-[11px] text-slate-500 leading-relaxed">Conecta tu ordenador al proyector o pantalla de la sala y pulsa en "Abrir Proyector a Pantalla Completa".</p>
+                </div>
+                <div class="p-4 bg-white rounded-2xl border border-purple-100 shadow-sm space-y-2">
+                  <div class="w-8 h-8 rounded-xl bg-purple-100 text-[#622599] font-black text-sm flex items-center justify-center">2</div>
+                  <h4 class="font-extrabold text-xs text-slate-900">Los asistentes escanean</h4>
+                  <p class="text-[11px] text-slate-500 leading-relaxed">Cada persona apunta con la cámara de su móvil al QR gigante proyectado. Se les abrirá la papeleta en su navegador.</p>
+                </div>
+                <div class="p-4 bg-white rounded-2xl border border-purple-100 shadow-sm space-y-2">
+                  <div class="w-8 h-8 rounded-xl bg-purple-100 text-[#622599] font-black text-sm flex items-center justify-center">3</div>
+                  <h4 class="font-extrabold text-xs text-slate-900">Votan con su token</h4>
+                  <p class="text-[11px] text-slate-500 leading-relaxed">Introducen su código personal recibido. En la pantalla verás subir en directo el contador de votos sin ver qué votaron.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- QR Box & Connection Details -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div class="md:col-span-7 space-y-4">
                 <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                   <span class="text-xs font-bold text-slate-500 uppercase">Enlace directo a la votación para electores:</span>
                   <div class="flex items-center space-x-2">
@@ -403,16 +462,23 @@
                   </div>
                 </div>
 
-                <div class="flex items-center space-x-4 text-xs text-slate-500">
-                  <div>ID Sala P2P: <code id="peerRoomId" class="font-bold text-purple-900">Conectando...</code></div>
-                  <div>Votantes conectados: <strong id="peerPeersCount" class="text-slate-900 font-bold">0</strong></div>
+                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 bg-white p-4 rounded-2xl border border-slate-200">
+                  <div class="flex items-center space-x-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Servicio P2P: <code id="peerRoomId" class="font-bold text-[#622599]">Conectando...</code></span>
+                  </div>
+                  <div class="flex items-center space-x-2">
+                    <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+                    <span>Móviles conectados: <strong id="peerPeersCount" class="text-slate-900 font-bold">0</strong></span>
+                  </div>
                 </div>
               </div>
 
               <!-- Big Projected QR Box -->
-              <div class="flex flex-col items-center justify-center p-8 bg-slate-50 rounded-3xl border-2 border-dashed border-purple-200 text-center space-y-4">
+              <div class="md:col-span-5 flex flex-col items-center justify-center p-6 bg-slate-50 rounded-3xl border-2 border-dashed border-purple-200 text-center space-y-3">
                 <div id="roomQrBox" class="p-4 bg-white rounded-2xl shadow-lg border border-purple-100"></div>
-                <span class="text-xs font-bold text-[#622599]">Escanea con la cámara de tu móvil para emitir tu voto</span>
+                <span class="text-xs font-bold text-[#622599]">Código QR General de la Sala</span>
+                <span class="text-[11px] text-slate-400">Abre la página de voto en cualquier teléfono</span>
               </div>
             </div>
           </div>
@@ -498,7 +564,7 @@
   <!-- MODALS                                                                    -->
   <!-- ========================================================================= -->
 
-  <!-- Modal Create Poll -->
+  <!-- Modal 1: Create Poll -->
   <div id="modalCreatePoll" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 animate-scaleIn border border-purple-200 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -530,13 +596,26 @@
             </select>
           </div>
         </div>
+
+        <!-- Checkbox Voto en blanco en creación -->
+        <div class="p-3 bg-purple-50/50 rounded-xl border border-purple-200/80 flex items-center justify-between">
+          <label for="newAllowBlank" class="text-xs font-bold text-slate-800 cursor-pointer">Permitir Voto en Blanco / Abstención</label>
+          <input type="checkbox" id="newAllowBlank" checked class="w-5 h-5 text-[#622599] rounded focus:ring-purple-500 cursor-pointer">
+        </div>
+
         <div>
           <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Censo Inicial (Tokens a generar)</label>
           <input type="number" id="newTokensCount" min="1" max="500" value="20" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 outline-none">
         </div>
         <div class="space-y-2">
-          <label class="block text-xs font-bold uppercase text-slate-700">Opciones Iniciales</label>
-          <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold uppercase text-slate-700">Opciones Iniciales (mínimo 2)</label>
+            <button type="button" onclick="adminApp.addNewOptionInCreateModal()" class="text-xs font-bold text-[#622599] hover:underline flex items-center space-x-1 cursor-pointer">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>+ Añadir otra opción</span>
+            </button>
+          </div>
+          <div class="space-y-2" id="newPollOptionsContainer">
             <input type="text" placeholder="Opción 1 (ej: Candidatura A)" required class="new-opt-input w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none">
             <input type="text" placeholder="Opción 2 (ej: Candidatura B)" required class="new-opt-input w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none">
           </div>
@@ -550,7 +629,115 @@
     </div>
   </div>
 
-  <!-- Modal Import Census -->
+  <!-- Modal 2: Individual Token QR Viewer -->
+  <div id="modalTokenQR" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 animate-scaleIn border border-purple-200 shadow-2xl text-center">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <span class="text-xs font-bold text-[#622599] uppercase tracking-wider">Código QR Individual</span>
+        <button onclick="document.getElementById('modalTokenQR').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-1">
+        <h4 class="text-base font-black text-slate-900" id="tokenQrVoterLabel">Delegado Acreditado</h4>
+        <div class="pt-1">
+          <span class="text-[10px] uppercase font-mono text-slate-400">Token de votación:</span>
+          <div id="tokenQrCodeValue" class="font-mono font-black text-lg tracking-widest text-[#4a1575] bg-purple-50 px-3 py-1 rounded-xl border border-purple-200 inline-block mt-0.5">SA-XXXX-YYYY</div>
+        </div>
+      </div>
+
+      <!-- QR Display -->
+      <div class="flex justify-center p-4 bg-slate-50 rounded-2xl border border-purple-100">
+        <div id="singleTokenQrBox" class="p-3 bg-white rounded-xl shadow-md"></div>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        El votante puede escanear este QR con la cámara de su móvil para <strong>acceder directamente con su papeleta autorizada sin tener que teclear nada</strong>.
+      </p>
+
+      <div class="pt-2 flex flex-col gap-2">
+        <button id="btnCopyTokenDirectLink" class="w-full py-2.5 px-3 rounded-xl font-bold text-xs bg-[#622599] hover:bg-[#4a1575] text-white flex items-center justify-center space-x-1 shadow">
+          <i data-lucide="link" class="w-3.5 h-3.5"></i>
+          <span>Copiar Enlace Directo</span>
+        </button>
+        <button onclick="document.getElementById('modalTokenQR').classList.add('hidden')" class="w-full py-2 px-3 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200">
+          <span>Cerrar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Fullscreen Auditorium Projector -->
+  <div id="modalProjectorFullscreen" class="fixed inset-0 z-50 bg-[#26083e] text-white hidden flex-col justify-between p-6 sm:p-12 animate-scaleIn">
+    <!-- Header -->
+    <div class="flex items-center justify-between border-b border-purple-900/60 pb-6">
+      <div class="flex items-center space-x-4">
+        <img src="logo-scouts-aragon.jpg" alt="Scouts" class="h-16 w-16 rounded-2xl object-contain bg-white p-1 shadow-lg">
+        <div>
+          <span class="text-xs font-black uppercase tracking-widest text-amber-400">Scouts de Aragón · Asamblea General</span>
+          <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight" id="fsProjectorPollTitle">Título de la Votación</h2>
+        </div>
+      </div>
+      <button onclick="adminApp.closeProjectorFullscreen()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white flex items-center space-x-1.5 border border-white/20 cursor-pointer">
+        <i data-lucide="minimize-2" class="w-4 h-4"></i>
+        <span>Salir de Pantalla Completa</span>
+      </button>
+    </div>
+
+    <!-- Center Stage -->
+    <div class="my-auto py-6 grid grid-cols-1 md:grid-cols-12 gap-8 items-center max-w-5xl mx-auto w-full">
+      <div class="md:col-span-5 flex flex-col items-center justify-center space-y-4">
+        <div class="p-6 bg-white rounded-3xl shadow-2xl border-4 border-amber-400">
+          <div id="fsProjectorQrBox"></div>
+        </div>
+        <span class="text-sm font-black uppercase tracking-wider text-amber-300 animate-pulse flex items-center space-x-1">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span>Enfoca con la cámara de tu móvil para votar</span>
+        </span>
+      </div>
+
+      <div class="md:col-span-7 space-y-6 text-left">
+        <div class="space-y-4">
+          <div class="flex items-center space-x-3">
+            <span class="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 font-black text-lg flex items-center justify-center flex-shrink-0">1</span>
+            <p class="text-base sm:text-lg font-bold text-purple-100">Abre la cámara de tu teléfono móvil y escanea el código QR.</p>
+          </div>
+          <div class="flex items-center space-x-3">
+            <span class="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 font-black text-lg flex items-center justify-center flex-shrink-0">2</span>
+            <p class="text-base sm:text-lg font-bold text-purple-100">Introduce el código alfanumérico personal que te entregó la mesa.</p>
+          </div>
+          <div class="flex items-center space-x-3">
+            <span class="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 font-black text-lg flex items-center justify-center flex-shrink-0">3</span>
+            <p class="text-base sm:text-lg font-bold text-purple-100">Elige tu opción. Tu voto se depositará en secreto y tu código quedará anulado.</p>
+          </div>
+        </div>
+
+        <!-- Live votes counter box in fullscreen -->
+        <div class="p-5 bg-white/5 rounded-3xl border border-white/10 flex items-center justify-between">
+          <div>
+            <span class="text-xs uppercase tracking-wider text-purple-300 font-bold">Participación en Vivo</span>
+            <div class="text-4xl sm:text-5xl font-black text-amber-400 mt-1" id="fsProjectorLiveCount">0 / 0</div>
+          </div>
+          <div class="text-right">
+            <span class="text-xs uppercase tracking-wider text-purple-300 font-bold">Estado de Urna</span>
+            <div class="text-lg font-extrabold text-emerald-400 flex items-center justify-end space-x-2 mt-1">
+              <span class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+              <span>Recepción de Votos Activa</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="border-t border-purple-900/60 pt-4 flex items-center justify-between text-xs text-purple-300">
+      <span>Scouts de Aragón · Sistema de Urna Ciega Criptográfica</span>
+      <span>Garantía de Voto Secreto & 1 Persona = 1 Voto</span>
+    </div>
+  </div>
+
+  <!-- Modal 4: Import Census -->
   <div id="modalImportCensus" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 animate-scaleIn border border-purple-200 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -568,7 +755,7 @@
     </div>
   </div>
 
-  <!-- Modal Print Cards -->
+  <!-- Modal 5: Print Cards -->
   <div id="modalPrintCards" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 animate-scaleIn border border-purple-200 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">

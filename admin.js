@@ -11,6 +11,8 @@ class AdminPortal {
     this.activePoll = null;
     this.currentTab = 'params'; // 'params', 'tokens', 'live', 'results'
     this.tokenFilter = 'all';
+    this.tokenSearch = '';
+    this.tokensViewMode = 'table'; // 'table' or 'cards'
     this.chartInstance = null;
     this.peer = null;
     this.peerId = null;
@@ -20,7 +22,6 @@ class AdminPortal {
   }
 
   async init() {
-    // Try syncing from local backend API first (if server is running)
     await this.trySyncFromBackend();
 
     this.polls = Storage.getPolls();
@@ -28,7 +29,6 @@ class AdminPortal {
       this.activePoll = this.polls[0];
     }
 
-    // Check if session is already authenticated
     if (sessionStorage.getItem('vs_admin_auth') === 'true') {
       this.unlockPortal();
     } else {
@@ -239,7 +239,7 @@ class AdminPortal {
     document.getElementById('paramVoteType').value = p.rules.voteType || 'single';
     this.onVoteTypeChange(p.rules.voteType || 'single');
     document.getElementById('paramMaxSelections').value = p.rules.maxSelections || 1;
-    document.getElementById('paramAllowBlank').checked = !!p.rules.allowBlank;
+    document.getElementById('paramAllowBlank').checked = (p.rules.allowBlank === true || p.rules.allowBlank === 'true');
     document.getElementById('paramVisibility').value = p.rules.visibility || 'blind';
     document.getElementById('paramQuorum').value = p.rules.quorumPercent || 0;
     document.getElementById('paramMajority').value = p.rules.majorityRequired || 'simple';
@@ -283,12 +283,13 @@ class AdminPortal {
 
     this.activePoll.options.forEach((opt, idx) => {
       const row = document.createElement('div');
-      row.className = 'flex items-center space-x-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+      row.className = 'option-item-row flex items-center space-x-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+      row.setAttribute('data-id', opt.id);
       row.innerHTML = `
         <span class="w-6 text-center font-mono text-xs text-slate-400 font-bold">${idx + 1}</span>
-        <input type="color" value="${opt.color || '#622599'}" onchange="adminApp.updateOptionColor('${opt.id}', this.value)" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-300">
-        <input type="text" value="${this.escape(opt.label)}" onchange="adminApp.updateOptionLabel('${opt.id}', this.value)" placeholder="Nombre de la opción / candidatura" class="flex-1 text-xs font-bold px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
-        <input type="text" value="${this.escape(opt.description || '')}" onchange="adminApp.updateOptionDesc('${opt.id}', this.value)" placeholder="Explicación adicional (opcional)" class="hidden sm:block flex-1 text-xs px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
+        <input type="color" value="${opt.color || '#622599'}" class="opt-color-input w-8 h-8 rounded-lg cursor-pointer border border-slate-300">
+        <input type="text" value="${this.escape(opt.label)}" placeholder="Nombre de la opción / candidatura" class="opt-label-input flex-1 text-xs font-bold px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
+        <input type="text" value="${this.escape(opt.description || '')}" placeholder="Explicación adicional (opcional)" class="opt-desc-input hidden sm:block flex-1 text-xs px-3 py-2 bg-white rounded-lg border border-slate-200 outline-none">
         <button type="button" onclick="adminApp.deleteOption('${opt.id}')" title="Eliminar opción" class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg">
           <i data-lucide="trash" class="w-4 h-4"></i>
         </button>
@@ -299,6 +300,8 @@ class AdminPortal {
 
   addOptionRow() {
     if (!this.activePoll) return;
+    this.syncOptionsFromDOM();
+
     const scoutColors = ['#622599', '#f59e0b', '#16a34a', '#0284c7', '#dc2626', '#e11d48'];
     const newOpt = {
       id: 'opt-' + CryptoUtils.uuid(),
@@ -311,23 +314,27 @@ class AdminPortal {
     if (window.lucide) lucide.createIcons();
   }
 
-  updateOptionLabel(id, val) {
-    const opt = this.activePoll.options.find(o => o.id === id);
-    if (opt) opt.label = val;
-  }
-
-  updateOptionDesc(id, val) {
-    const opt = this.activePoll.options.find(o => o.id === id);
-    if (opt) opt.description = val;
-  }
-
-  updateOptionColor(id, val) {
-    const opt = this.activePoll.options.find(o => o.id === id);
-    if (opt) opt.color = val;
+  syncOptionsFromDOM() {
+    if (!this.activePoll) return;
+    const rows = document.querySelectorAll('#optionsEditorList .option-item-row');
+    const updated = [];
+    rows.forEach(r => {
+      const id = r.getAttribute('data-id');
+      const color = r.querySelector('.opt-color-input').value;
+      const label = r.querySelector('.opt-label-input').value.trim();
+      const desc = r.querySelector('.opt-desc-input').value.trim();
+      if (label) {
+        updated.push({ id, color, label, description: desc });
+      }
+    });
+    if (updated.length > 0) {
+      this.activePoll.options = updated;
+    }
   }
 
   deleteOption(id) {
     if (!this.activePoll) return;
+    this.syncOptionsFromDOM();
     if (this.activePoll.options.length <= 2) {
       alert('La votación debe tener al menos 2 opciones.');
       return;
@@ -340,6 +347,8 @@ class AdminPortal {
   saveParams(e) {
     if (e) e.preventDefault();
     if (!this.activePoll) return;
+
+    this.syncOptionsFromDOM();
 
     this.activePoll.title = document.getElementById('paramTitle').value.trim();
     this.activePoll.description = document.getElementById('paramDescription').value.trim();
@@ -356,7 +365,7 @@ class AdminPortal {
     this.populatePollSelector();
     this.renderActivePoll();
     this.broadcastToPeers({ type: 'POLL_UPDATED', poll: this.activePoll });
-    this.showToast('Parámetros actualizados correctamente', 'success');
+    this.showToast('Parámetros y opciones guardados correctamente', 'success');
   }
 
   openCreatePollModal() {
@@ -364,6 +373,26 @@ class AdminPortal {
     document.getElementById('newTitle').value = '';
     document.getElementById('newDesc').value = '';
     document.getElementById('newTokensCount').value = '25';
+    document.getElementById('newAllowBlank').checked = true;
+    const container = document.getElementById('newPollOptionsContainer');
+    if (container) {
+      container.innerHTML = `
+        <input type="text" placeholder="Opción 1 (ej: Candidatura A)" required class="new-opt-input w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none">
+        <input type="text" placeholder="Opción 2 (ej: Candidatura B)" required class="new-opt-input w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none">
+      `;
+    }
+  }
+
+  addNewOptionInCreateModal() {
+    const container = document.getElementById('newPollOptionsContainer');
+    if (!container) return;
+    const count = container.querySelectorAll('.new-opt-input').length + 1;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Opción ${count}`;
+    input.required = true;
+    input.className = 'new-opt-input w-full text-xs px-3 py-2 rounded-xl border border-slate-300 outline-none';
+    container.appendChild(input);
   }
 
   submitCreatePoll(e) {
@@ -372,6 +401,7 @@ class AdminPortal {
     const desc = document.getElementById('newDesc').value.trim();
     const category = document.getElementById('newCategory').value.trim() || 'Scouts de Aragón';
     const voteType = document.getElementById('newType').value;
+    const allowBlank = document.getElementById('newAllowBlank').checked;
     const tokenCount = parseInt(document.getElementById('newTokensCount').value, 10) || 20;
 
     const optInputs = document.querySelectorAll('.new-opt-input');
@@ -406,7 +436,7 @@ class AdminPortal {
       rules: {
         voteType: voteType,
         maxSelections: 2,
-        allowBlank: true,
+        allowBlank: allowBlank,
         visibility: 'blind',
         quorumPercent: 50,
         majorityRequired: 'simple'
@@ -435,7 +465,7 @@ class AdminPortal {
 
     document.getElementById('modalCreatePoll').classList.add('hidden');
     this.refreshPollsState();
-    this.showToast(`Votación "${newPoll.title}" creada con ${tokenCount} tokens`, 'success');
+    this.showToast(`Votación "${newPoll.title}" creada con éxito`, 'success');
   }
 
   deleteCurrentPoll() {
@@ -481,8 +511,39 @@ class AdminPortal {
   }
 
   // ===========================================================================
-  // TOKENS & CENSUS
+  // TOKENS & CENSUS (CON CÓDIGOS QR INDIVIDUALES Y VISTAS)
   // ===========================================================================
+
+  setTokensViewMode(mode) {
+    this.tokensViewMode = mode;
+    const btnTable = document.getElementById('btn-view-table');
+    const btnCards = document.getElementById('btn-view-cards');
+    const tableContainer = document.getElementById('tokensTableViewContainer');
+    const cardsContainer = document.getElementById('tokensCardsViewContainer');
+
+    if (mode === 'table') {
+      btnTable.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm flex items-center space-x-1';
+      btnCards.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center space-x-1';
+      tableContainer.classList.remove('hidden');
+      cardsContainer.classList.add('hidden');
+      this.renderTokensTable();
+    } else {
+      btnCards.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm flex items-center space-x-1';
+      btnTable.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center space-x-1';
+      tableContainer.classList.add('hidden');
+      cardsContainer.classList.remove('hidden');
+      this.renderTokensCardsView();
+    }
+  }
+
+  onTokenSearch(query) {
+    this.tokenSearch = (query || '').trim().toLowerCase();
+    if (this.tokensViewMode === 'table') {
+      this.renderTokensTable();
+    } else {
+      this.renderTokensCardsView();
+    }
+  }
 
   generateBatchTokens() {
     if (!this.activePoll) return;
@@ -502,7 +563,8 @@ class AdminPortal {
 
     Storage.saveTokens(this.activePoll.id, tokens);
     this.syncAllToBackend();
-    this.renderTokensTable();
+    if (this.tokensViewMode === 'table') this.renderTokensTable();
+    else this.renderTokensCardsView();
     this.renderActivePoll();
     this.showToast(`Se han emitido ${count} nuevos tokens únicos`, 'success');
   }
@@ -514,7 +576,25 @@ class AdminPortal {
       if (k === f) b.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-[#622599] text-white';
       else b.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600';
     });
-    this.renderTokensTable();
+    if (this.tokensViewMode === 'table') this.renderTokensTable();
+    else this.renderTokensCardsView();
+  }
+
+  getFilteredTokensList() {
+    if (!this.activePoll) return [];
+    const tokens = Storage.getTokens(this.activePoll.id);
+
+    let list = tokens;
+    if (this.tokenFilter === 'unused') list = list.filter(t => t.status === 'unused');
+    if (this.tokenFilter === 'used') list = list.filter(t => t.status === 'used');
+
+    if (this.tokenSearch) {
+      list = list.filter(t =>
+        (t.token + '').toLowerCase().includes(this.tokenSearch) ||
+        (t.label + '').toLowerCase().includes(this.tokenSearch)
+      );
+    }
+    return list;
   }
 
   renderTokensTable() {
@@ -531,16 +611,12 @@ class AdminPortal {
     document.getElementById('countUnused').textContent = unusedCount;
     document.getElementById('countUsed').textContent = usedCount;
 
-    let filtered = tokens;
-    if (this.tokenFilter === 'unused') filtered = tokens.filter(t => t.status === 'unused');
-    if (this.tokenFilter === 'used') filtered = tokens.filter(t => t.status === 'used');
+    const filtered = this.getFilteredTokensList();
 
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">No hay tokens que coincidan con este filtro.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">No hay tokens que coincidan con este filtro.</td></tr>`;
       return;
     }
-
-    const voterBaseUrl = this.getVoterBaseUrl();
 
     filtered.forEach((tok, i) => {
       const row = document.createElement('tr');
@@ -560,6 +636,12 @@ class AdminPortal {
         <td class="py-2.5 px-4 font-sans text-slate-600">${this.escape(tok.label || 'Votante Acreditado')}</td>
         <td class="py-2.5 px-4">${badge}</td>
         <td class="py-2.5 px-4 text-slate-500 font-mono text-[11px]">${usedTime}</td>
+        <td class="py-2.5 px-4 text-center">
+          <button onclick="adminApp.showTokenQR('${tok.token}', '${this.escape(tok.label || 'Delegado')}')" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-purple-50 text-[#622599] hover:bg-[#622599] hover:text-white border border-purple-200 shadow-sm inline-flex items-center space-x-1 transition cursor-pointer">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+            <span>Ver QR</span>
+          </button>
+        </td>
         <td class="py-2.5 px-4 text-right space-x-1">
           <button onclick="adminApp.copy('${tok.token}', 'Token copiado')" title="Copiar token" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>
@@ -572,6 +654,104 @@ class AdminPortal {
       tbody.appendChild(row);
     });
 
+    if (window.lucide) lucide.createIcons();
+  }
+
+  renderTokensCardsView() {
+    if (!this.activePoll) return;
+    const grid = document.getElementById('tokensCardsGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const filtered = this.getFilteredTokensList();
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400">No hay tokens que coincidan con la búsqueda.</div>`;
+      return;
+    }
+
+    filtered.forEach((tok, i) => {
+      const card = document.createElement('div');
+      const isUsed = tok.status === 'used';
+      card.className = `p-4 bg-white rounded-2xl border-2 ${isUsed ? 'border-rose-200 bg-rose-50/20' : 'border-purple-100 hover:border-purple-300'} shadow-sm space-y-3 flex flex-col justify-between transition`;
+
+      const cardQrId = `card-token-qr-${tok.token.replace(/[^a-zA-Z0-9]/g, '')}`;
+      const voteLink = this.buildVoterLink(tok.token);
+
+      card.innerHTML = `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-mono text-slate-400">#${i + 1}</span>
+            ${isUsed
+              ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-100 text-rose-700">CONSUMIDO</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-100 text-emerald-700">DISPONIBLE</span>`}
+          </div>
+          <h5 class="text-xs font-black text-slate-900 truncate">${this.escape(tok.label || 'Votante Acreditado')}</h5>
+          <div class="font-mono font-bold text-xs text-[#622599] bg-purple-50 px-2 py-0.5 rounded border border-purple-200 inline-block tracking-wider">${tok.token}</div>
+        </div>
+
+        <div class="flex justify-center p-2 bg-slate-50 rounded-xl">
+          <div id="${cardQrId}"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+          <button onclick="adminApp.copy('${voteLink}', 'Enlace copiado')" class="text-[11px] font-bold text-purple-700 hover:text-purple-900 flex items-center space-x-1">
+            <i data-lucide="link" class="w-3 h-3"></i>
+            <span>Copiar Enlace</span>
+          </button>
+          <button onclick="adminApp.showTokenQR('${tok.token}', '${this.escape(tok.label)}')" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 flex items-center space-x-1">
+            <i data-lucide="maximize-2" class="w-3 h-3"></i>
+            <span>Ampliar</span>
+          </button>
+        </div>
+      `;
+      grid.appendChild(card);
+
+      setTimeout(() => {
+        const qrBox = document.getElementById(cardQrId);
+        if (qrBox && window.QRCode) {
+          qrBox.innerHTML = '';
+          new QRCode(qrBox, {
+            text: voteLink,
+            width: 100,
+            height: 100,
+            colorDark: isUsed ? '#94a3b8' : '#4a1575',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      }, 40);
+    });
+
+    if (window.lucide) lucide.createIcons();
+  }
+
+  showTokenQR(token, label) {
+    const modal = document.getElementById('modalTokenQR');
+    if (!modal) return;
+
+    document.getElementById('tokenQrVoterLabel').textContent = label || 'Delegado Acreditado';
+    document.getElementById('tokenQrCodeValue').textContent = token;
+
+    const qrBox = document.getElementById('singleTokenQrBox');
+    qrBox.innerHTML = '';
+
+    const voterLink = this.buildVoterLink(token);
+
+    new QRCode(qrBox, {
+      text: voterLink,
+      width: 180,
+      height: 180,
+      colorDark: '#4a1575',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    document.getElementById('btnCopyTokenDirectLink').onclick = () => {
+      this.copy(voterLink, 'Enlace directo de voto copiado al portapapeles');
+    };
+
+    modal.classList.remove('hidden');
     if (window.lucide) lucide.createIcons();
   }
 
@@ -604,7 +784,8 @@ class AdminPortal {
     Storage.saveTokens(this.activePoll.id, tokens);
     this.syncAllToBackend();
     document.getElementById('modalImportCensus').classList.add('hidden');
-    this.renderTokensTable();
+    if (this.tokensViewMode === 'table') this.renderTokensTable();
+    else this.renderTokensCardsView();
     this.renderActivePoll();
     this.showToast(`Se han emitido ${lines.length} tokens para el censo importado`, 'success');
   }
@@ -684,7 +865,7 @@ class AdminPortal {
   }
 
   // ===========================================================================
-  // LIVE QR & ROOM PROJECTOR (CROSS-BROWSER P2P HUB)
+  // LIVE QR & ROOM PROJECTOR
   // ===========================================================================
 
   getVoterBaseUrl() {
@@ -723,12 +904,50 @@ class AdminPortal {
 
     new QRCode(container, {
       text: roomUrl,
-      width: 220,
-      height: 220,
+      width: 200,
+      height: 200,
       colorDark: '#4a1575',
       colorLight: '#ffffff',
       correctLevel: QRCode.CorrectLevel.M
     });
+  }
+
+  openProjectorFullscreen() {
+    if (!this.activePoll) return;
+    const p = this.activePoll;
+    const modal = document.getElementById('modalProjectorFullscreen');
+    if (!modal) return;
+
+    document.getElementById('fsProjectorPollTitle').textContent = p.title;
+
+    const tokens = Storage.getTokens(p.id);
+    const ballots = Storage.getBallots(p.id);
+    document.getElementById('fsProjectorLiveCount').textContent = `${ballots.length} / ${tokens.length}`;
+
+    const qrBox = document.getElementById('fsProjectorQrBox');
+    qrBox.innerHTML = '';
+    const roomUrl = this.buildVoterLink();
+
+    new QRCode(qrBox, {
+      text: roomUrl,
+      width: 280,
+      height: 280,
+      colorDark: '#26083e',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  closeProjectorFullscreen() {
+    const modal = document.getElementById('modalProjectorFullscreen');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   }
 
   initPeerRealtime() {
@@ -739,7 +958,6 @@ class AdminPortal {
         this.peerId = id;
         const codeEl = document.getElementById('peerRoomId');
         if (codeEl) codeEl.textContent = id;
-        // Re-render QR with hub peer id
         if (this.currentTab === 'live') this.renderQRCodeProjector();
       });
 
@@ -773,7 +991,6 @@ class AdminPortal {
   handlePeerMessage(conn, data) {
     if (!data || !data.type) return;
 
-    // 1. Voter requests poll definition
     if (data.type === 'GET_POLL') {
       const poll = this.polls.find(p => p.id === data.pollId) || this.activePoll;
       conn.send({
@@ -791,7 +1008,6 @@ class AdminPortal {
       return;
     }
 
-    // 2. Voter validates token from another device
     if (data.type === 'VERIFY_TOKEN') {
       const token = (data.token + '').trim().toUpperCase();
       let matchingPoll = null;
@@ -837,7 +1053,6 @@ class AdminPortal {
       return;
     }
 
-    // 3. Voter deposits ballot from mobile
     if (data.type === 'PEER_CAST_VOTE') {
       const { pollId, token, selections } = data;
       const poll = this.polls.find(p => p.id === pollId);
@@ -872,6 +1087,11 @@ class AdminPortal {
 
         conn.send({ type: 'VOTE_SUCCESS', receiptHash: hash, timestamp });
         this.renderActivePoll();
+
+        // Update fullscreen live counter if open
+        const fsCount = document.getElementById('fsProjectorLiveCount');
+        if (fsCount) fsCount.textContent = `${ballots.length} / ${tokens.length}`;
+
         this.showToast('¡Voto secreto recibido desde teléfono móvil!', 'success');
       });
     }
