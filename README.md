@@ -1,85 +1,54 @@
-# 🗳️ VotoSecreto · Sistema Web de Votaciones Anónimas y Seguras
+# ⚜️ VotoSecreto · Scouts de Aragón
+**Sistema de Votaciones Secretas y Urna Ciega con Garantía de Un Solo Voto**
 
-Aplicación web profesional para la gestión y realización de **votaciones secretas** con garantía matemática de **un solo voto por persona** y parametrización completa e independiente para cada consulta.
-
----
-
-## 🚀 Características Principales
-
-### 1. Garantía Estricta de Voto Secreto (Urna Ciega Desvinculada)
-* **Arquitectura de dos almacenes disociados**:
-  1. **Registro de Tokens (Padrón)**: Almacena los códigos emitidos y registra únicamente cuándo se consumen para evitar que se vote dos veces.
-  2. **Urna Ciega (Ballot Box)**: Almacena las papeletas emitidas sin ninguna relación, clave foránea, dirección IP ni identificador de votante. Es estructuralmente imposible asociar qué votó cada persona.
-* **Recibo Criptográfico Auditado (SHA-256)**: Cada elector obtiene al votar un hash único que le permite comprobar en el libro mayor de la urna que su papeleta fue contabilizada.
-
-### 2. Control de "Un Solo Voto"
-* Cada votante dispone de un **Token alfanumérico único** (ejemplo: `VT-8492-XQ`) o código QR.
-* Al depositar la papeleta en la urna, el token pasa a estado **CONSUMIDO** de forma instantánea e irreversible. Si el usuario intenta votar de nuevo, el sistema rechaza el intento.
-
-### 3. Parámetros Configurables para Cada Votación
-Para cada votación que se cree, el administrador puede definir:
-* **Información general**: Título, exposición de motivos/descripción, categoría o ámbito (Asamblea, Junta, Claustro, Equipo...).
-* **Opciones de votación dinámicas**: Añadir, ordenar, cambiar color y editar descripciones de candidaturas.
-* **Tipo de votación**:
-  * *Opción única* (unipersonal / un solo voto).
-  * *Selección múltiple* (elegir hasta un máximo de $N$ candidatos/opciones).
-* **Voto en Blanco**: Activar o desactivar la opción de abstención/voto en blanco.
-* **Control de Apertura y Cierre**:
-  * Apertura y cierre manual con 1 clic por el moderador.
-* **Visibilidad del Escrutinio**:
-  * *Urna Ciega Estricta*: Los resultados se mantienen ocultos y cifrados hasta que la votación finaliza para evitar sesgos o votos tácticos.
-  * *Escrutinio en Tiempo Real*: Los resultados se actualizan en vivo a medida que se vota.
-* **Reglas de Mayoría y Quórum**:
-  * Porcentaje mínimo de participación (quórum) requerido.
-  * Tipo de mayoría necesaria: Mayoría Simple, Mayoría Absoluta (>50%) o Mayoría Cualificada (2/3).
-
-### 4. Votación Multidispositivo Móvil en Tiempo Real
-* **Códigos QR de Acceso Rápido**: Los asistentes pueden escanear el QR con su cámara móvil y votar en segundos.
-* **Enlaces directos**: Posibilidad de enviar enlaces con el token integrado (`?poll=...&token=...`) para votar con 1 solo clic.
-* **Tarjetas de Votación Imprimibles**: Función para imprimir papeletas físicas recortables con QR individual para asambleas presenciales.
-* **Conexión P2P (WebRTC con PeerJS)**: Votación en directo entre dispositivos sin necesidad de configurar servidores complejos.
-* **Generador Masivo e Importador de Censo**: Genera $N$ tokens al instante o importa una lista de nombres o correos electrónicos.
-* **Exportación y Actas Oficiales**:
-  * Exportar tokens a formato CSV.
-  * Generar y descargar el **Acta Oficial de Escrutinio en PDF** con desglose porcentual, certificación de quórum y espacios de firma de la mesa electoral.
+Aplicación web diseñada con la identidad visual oficial de **Scouts de Aragón** (Federación ASDE) para asambleas, consejos asociativos, elecciones de cargos y consultas internas.
 
 ---
 
-## 📂 Estructura de Archivos
+## 🚀 Separación Estricta de Rutas (Votantes vs Mesa Electoral)
 
-```
-C:\htdocs\Taller vibecoding\votaciones\
-│
-├── index.html        # Aplicación web completa y responsiva
-├── app.js            # Lógica criptográfica, urna ciega, tokens y P2P
-├── styles.css        # Estilos visuales, animaciones de urna y optimización para impresión
-└── README.md         # Documentación de uso y arquitectura técnica
-```
+Para garantizar la total confidencialidad e impedir que los votantes accedan a la administración o manipulen la votación, las rutas están **completamente separadas**:
 
----
+| Portal | Archivo / URL | Descripción y Permisos |
+|---|---|---|
+| **🗳️ Portal de Votante** | [index.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/index.html)<br>`http://localhost/Taller%20vibecoding/votaciones/` | **Público y Exclusivo para Votantes**. Interfaz limpia y móvil: solo permite introducir el token personal o votar directamente vía QR / enlace directo. **No contiene menús, ni configuración, ni escrutinio, ni botones de administración.** |
+| **🔐 Mesa Electoral (Admin)** | [admin.html](file:///c:/htdocs/Taller%20vibecoding/votaciones/admin.html)<br>`http://localhost/Taller%20vibecoding/votaciones/admin.html` | **Privado y Protegido con PIN/Contraseña**. Control total para la Mesa Electoral: configuración de parámetros, gestión del censo y tokens, proyector de sala con QR gigante, escrutinio interactivo y descarga de Acta Oficial en PDF. |
 
-## 💻 Cómo Ejecutar la Aplicación
-
-1. **Directamente en cualquier navegador**:
-   Abre el archivo `index.html` en tu navegador favorito (Chrome, Edge, Firefox, Safari).
-
-2. **A través del servidor web local (Apache / XAMPP / IIS)**:
-   Si tienes un servidor local corriendo en el puerto 80 u 8080:
-   ```text
-   http://localhost/Taller%20vibecoding/votaciones/
-   ```
-   O desde cualquier teléfono móvil conectado a la misma red Wi-Fi:
-   ```text
-   http://192.168.1.X/Taller%20vibecoding/votaciones/
-   ```
+* **PIN por defecto de la Mesa Electoral:** `scouts2026` *(configurable desde el propio panel)*.
 
 ---
 
-## 🔒 Garantía de Seguridad y Privacidad
+## 🎨 Identidad Visual y Colores de Scouts de Aragón
 
-| Propiedad | Mecanismo |
-|---|---|
-| **Voto Secreto** | La tabla de votos no almacena identificador de token, IP, navegador ni credenciales. Solo almacena la selección y la marca de tiempo de depósito. |
-| **Un Solo Voto** | El token se invalida atómicamente antes de confirmar el depósito en la urna. Una vez marcado como `used`, no puede volver a autorizar ninguna papeleta. |
-| **Auditabilidad** | Cada voto genera un hash criptográfico `SHA-256(pollId + token + timestamp + salt)` visible en el libro mayor público de la consulta. |
-| **Imparcialidad** | Modo de urna ciega que impide ver los porcentajes provisionales hasta que la votación concluye. |
+* **Color Primario Institucional:** Púrpura Scout ASDE (`#622599` / Pantone 527 C).
+* **Color de Acento:** Oro / Amarillo Scout (`#f59e0b`).
+* **Logotipo Oficial:** Integrado localmente (`logo-scouts-aragon.jpg`) con la Flor de Lis Scout y simbología oficial.
+
+---
+
+## 🛡️ Mecanismo de Voto Secreto y "Un Solo Voto"
+
+1. **Tokens Criptográficos Únicos (`SA-XXXX-YYYY`)**:
+   - Cada delegado o votante recibe un token personal (o código QR directo).
+   - Al depositar el voto en la urna, el token se marca como **CONSUMIDO** en el padrón electoral de forma atómica e irreversible. Nadie puede votar dos veces.
+2. **Urna Ciega Desvinculada (Blind Ballot Box)**:
+   - La papeleta se deposita en un almacén independiente donde **NO se almacena ningún token, IP, nombre ni identificador de dispositivo**.
+   - Es imposible vincular quién votó qué.
+3. **Recibo Criptográfico SHA-256**:
+   - El votante recibe un hash de comprobación para contrastar con el libro mayor público de la urna.
+
+---
+
+## ⚙️ Parámetros Configurables por Consulta
+
+1. **Título, Exposición de Motivos y Ámbito** (Grupo Scout, Rama, Asamblea General).
+2. **Opciones y Candidaturas Dinámicas** (con colores personalizados y descripciones).
+3. **Modalidad de Elección**:
+   - Opción única (1 voto).
+   - Selección múltiple (con límite máximo de $N$ candidatos).
+4. **Voto en Blanco**: Opción de abstención/blanco permitida o deshabilitada.
+5. **Visibilidad del Escrutinio**: Urna Ciega (oculto hasta finalizar) o En Vivo.
+6. **Reglas de Mayoría**: Mayoría Simple, Absoluta (>50%) o Cualificada (2/3).
+7. **Quórum Mínimo**: Porcentaje de participación requerido para dar validez al resultado.
+8. **Generación e Importación de Censo**: Exportación a CSV e **impresión de tarjetas físicas recortables con QR individual**.
+9. **Acta Oficial de Escrutinio**: Documento formal imprimible con certificación de resultados y firmas de la mesa electoral.

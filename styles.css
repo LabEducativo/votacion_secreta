@@ -1,11 +1,12 @@
 /* ==========================================================================
-   VotoSecreto - Custom Stylesheet & Print Optimizations
+   VotoSecreto - Scouts de Aragón Custom Stylesheet
+   Color corporativo ASDE / Scouts de Aragón: #622599 (Púrpura Scout)
    ========================================================================== */
 
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(4px);
+    transform: scale(0.97) translateY(4px);
   }
   to {
     opacity: 1;
@@ -14,7 +15,7 @@
 }
 
 .animate-scaleIn {
-  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Custom Scrollbars */
@@ -33,59 +34,55 @@
   background: #94a3b8;
 }
 
-/* Nav Tab Active states */
-.nav-tab.active {
-  background-color: #f1f5f9;
-  color: #0f172a;
-}
-
-/* Option card selection styling */
-.option-card {
+/* Option card selection styling for Voter Portal */
+.ballot-option-card {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.option-card:hover {
-  transform: translateY(-1px);
+.ballot-option-card:hover {
+  transform: translateY(-1.5px);
+  border-color: #dac5f0;
 }
-.option-card.selected {
-  border-color: #10b981 !important;
-  background-color: #f0fdf4 !important;
-  box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.15);
+.ballot-option-card.selected {
+  border-color: #622599 !important;
+  background-color: #fbf8ff !important;
+  box-shadow: 0 4px 14px -2px rgba(98, 37, 153, 0.18);
 }
 
 /* Ballot Box slot animation */
 @keyframes ballotDrop {
   0% {
-    transform: translateY(-20px) scale(0.9);
-    opacity: 0;
-  }
-  50% {
     transform: translateY(0) scale(1);
     opacity: 1;
   }
+  40% {
+    transform: translateY(-15px) scale(0.96);
+    opacity: 1;
+  }
   100% {
-    transform: translateY(40px) scale(0.8);
+    transform: translateY(50px) scale(0.85);
     opacity: 0;
   }
 }
 
 .ballot-dropping {
-  animation: ballotDrop 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: ballotDrop 0.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-/* PRINT STYLES: When printing tokens or ballot cards */
+/* PRINT MEDIA STYLES: Printing single-use voting cards with individual QR */
 @media print {
   header,
   nav,
-  #connectionPill,
-  .no-print,
-  #toastContainer,
-  button {
+  #adminLockScreen,
+  #adminToastContainer,
+  button,
+  .no-print {
     display: none !important;
   }
 
   body {
     background: white !important;
     color: black !important;
+    font-size: 11pt;
   }
 
   main {
@@ -110,10 +107,10 @@
     padding: 0 !important;
   }
 
-  #printableCardsContainer {
+  #printCardsGrid {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    gap: 16px !important;
+    gap: 20px !important;
     max-height: none !important;
     overflow: visible !important;
     background: transparent !important;
@@ -123,8 +120,8 @@
   .print-card-item {
     page-break-inside: avoid;
     break-inside: avoid;
-    border: 2px dashed #64748b !important;
-    border-radius: 12px !important;
+    border: 2px dashed #622599 !important;
+    border-radius: 14px !important;
     padding: 16px !important;
     background: white !important;
   }
